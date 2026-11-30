@@ -1,4 +1,397 @@
-<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en"><generator uri="https://jekyllrb.com/" version="4.4.1">Jekyll</generator><link href="https://blog.pdata.com/feed.xml" rel="self" type="application/atom+xml" /><link href="https://blog.pdata.com/" rel="alternate" type="text/html" hreflang="en" /><updated>2026-11-09T07:52:57-08:00</updated><id>https://blog.pdata.com/feed.xml</id><title type="html">AI Practitioner</title><subtitle>jMM&apos;s AI Practitioner Blog</subtitle><author><name>John Michael Miller</name></author><entry><title type="html">Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules</title><link href="https://blog.pdata.com/software-archaeologist.blog/" rel="alternate" type="text/html" title="Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules" /><published>2026-10-29T00:00:00-07:00</published><updated>2026-10-29T00:00:00-07:00</updated><id>https://blog.pdata.com/software-archaeologist.blog</id><content type="html" xml:base="https://blog.pdata.com/software-archaeologist.blog/"><![CDATA[<p>When you inherit an unfamiliar codebase, the last thing you want is to start adding files to it just so your AI assistant knows how to investigate it. The <a href="https://github.com/j0hnnymiller/software-archaeologist">Software Archaeologist</a> repository flips that around: the investigation tooling lives in one repository, and the codebase under investigation is mounted beside it as a Git submodule at <code class="language-plaintext highlighter-rouge">target/</code>.</p>
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en"><generator uri="https://jekyllrb.com/" version="4.4.1">Jekyll</generator><link href="https://blog.pdata.com/feed.xml" rel="self" type="application/atom+xml" /><link href="https://blog.pdata.com/" rel="alternate" type="text/html" hreflang="en" /><updated>2026-11-29T14:12:55-08:00</updated><id>https://blog.pdata.com/feed.xml</id><title type="html">AI Practitioner</title><subtitle>jMM&apos;s AI Practitioner Blog</subtitle><author><name>John Michael Miller</name></author><entry><title type="html">Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase</title><link href="https://blog.pdata.com/software-archaeologist-part-2.blog/" rel="alternate" type="text/html" title="Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase" /><published>2026-11-29T00:00:00-08:00</published><updated>2026-11-29T00:00:00-08:00</updated><id>https://blog.pdata.com/software-archaeologist-part-2.blog</id><content type="html" xml:base="https://blog.pdata.com/software-archaeologist-part-2.blog/"><![CDATA[<p>You’ve been asked to improve a codebase you’ve never opened. You don’t need an architecture tour before you can help. Start with one behavior a user can observe, follow it to the code that controls it, and verify a change small enough to explain in a pull request.</p>
+
+<p>I’ll work through a playlist-reporting problem in <a href="https://github.com/jMM-at-CODEGroup/MusicBot">MusicBot</a>, a bot that plays music in Telegram groups. You can follow along without running the bot or knowing Python. To use the method on your own repository, substitute a behavior you can describe from a ticket, a screenshot, or a failing check. <a href="https://blog.pdata.com/software-archaeologist.blog/">Part 1</a> explains how the tool repository is set up; the commands you need for this article are below.</p>
+
+<!--more-->
+
+<figure>
+  <img src="/assets/images/SA-001/software-archeologist-closeup.png" alt="A Software Archaeologist host repository with a target codebase mounted as a submodule" />
+  <figcaption>The Software Archaeologist keeps investigation tooling separate while building an evidence trail about a target codebase.</figcaption>
+</figure>
+
+<h2 id="1-describe-the-behavior-before-searching-for-code">1. Describe the Behavior Before Searching for Code</h2>
+
+<p>Software archaeology is the work of establishing how existing software behaves before changing it. The first boundary is what the user did, not a list of files. If the assignment is just “improve this codebase,” ask the person who requested the work for one outcome to improve and one behavior to preserve.</p>
+
+<p>Write a short issue with the action, starting state, actual or suspected result, and expected result. The MusicBot example starts here:</p>
+
+<blockquote>
+  <p>In a Telegram group where the bot is already playing, send <code class="language-plaintext highlighter-rouge">/play</code> with a playlist link and select a playback button. The summary appears to report more tracks than this request added. It should report only the tracks newly added to the queue, the list of tracks the bot will play.</p>
+</blockquote>
+
+<p><strong>Boundary:</strong> Start at that command and follow the playlist selection to the summary and the queue update behind it. Other playback commands, providers, and queue design are out of scope unless evidence shows they affect the result. <strong>Stop when:</strong> You can identify where the count comes from, show a case where current and expected results differ, and name a nearby case that must stay unchanged.</p>
+
+<p>For another repository, replace the command with a button label, error message, API route, or other term a user or caller can see. Keep any unverified report labeled as a hypothesis.</p>
+
+<h2 id="2-open-the-target-and-check-which-guidance-applies">2. Open the Target and Check Which Guidance Applies</h2>
+
+<p>The <a href="https://github.com/j0hnnymiller/software-archaeologist">Software Archaeologist host repository</a> holds the investigation tools. The <strong>target</strong> is the code you want to understand, checked out at <code class="language-plaintext highlighter-rouge">target/</code> as a Git submodule. You’ll need Git, PowerShell 7 (<code class="language-plaintext highlighter-rouge">pwsh</code>) for the setup below, and GitHub Copilot in VS Code or the Copilot CLI. You don’t need the target’s runtime or service credentials for discovery.</p>
+
+<p>Work in a fresh host clone. Substitute an authorized repository URL for the MusicBot URL to investigate your own code. Preview the replacement first; the second script invocation stages the new submodule in the host but does not commit or push.</p>
+
+<div class="language-powershell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">git</span><span class="w"> </span><span class="nx">clone</span><span class="w"> </span><span class="nt">--no-recurse-submodules</span><span class="w"> </span><span class="nx">https://github.com/j0hnnymiller/software-archaeologist.git</span><span class="w">
+</span><span class="n">cd</span><span class="w"> </span><span class="nx">software-archaeologist</span><span class="w">
+</span><span class="n">pwsh</span><span class="w"> </span><span class="nt">-NoProfile</span><span class="w"> </span><span class="nt">-File</span><span class="w"> </span><span class="o">.</span><span class="nf">github</span><span class="nx">\scripts\replace-target.ps1</span><span class="w"> </span><span class="nt">-Url</span><span class="w"> </span><span class="nx">https://github.com/jMM-at-CODEGroup/MusicBot.git</span><span class="w"> </span><span class="nt">-WhatIf</span><span class="w">
+</span><span class="n">pwsh</span><span class="w"> </span><span class="nt">-NoProfile</span><span class="w"> </span><span class="nt">-File</span><span class="w"> </span><span class="o">.</span><span class="nf">github</span><span class="nx">\scripts\replace-target.ps1</span><span class="w"> </span><span class="nt">-Url</span><span class="w"> </span><span class="nx">https://github.com/jMM-at-CODEGroup/MusicBot.git</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">rev-parse</span><span class="w"> </span><span class="nt">--show-toplevel</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">rev-parse</span><span class="w"> </span><span class="nx">HEAD</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="nt">--short</span><span class="w">
+</span></code></pre></div></div>
+
+<p>Confirm that the reported root ends in <code class="language-plaintext highlighter-rouge">target</code> and that the target status is clean. Record the full commit hash with every finding. The source links below use MusicBot commit <a href="https://github.com/jMM-at-CODEGroup/MusicBot/commit/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf"><code class="language-plaintext highlighter-rouge">8bb0a2c</code></a>; to follow the exact example if the default branch has moved, run <code class="language-plaintext highlighter-rouge">git -C target switch --detach 8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf</code> in the fresh host clone, then recheck the revision and status.</p>
+
+<p>Open the <strong>host root</strong>, not <code class="language-plaintext highlighter-rouge">target/</code>, in VS Code and select <code class="language-plaintext highlighter-rouge">software-archeologist</code> in the Copilot Chat agent picker. Or run <code class="language-plaintext highlighter-rouge">copilot --agent software-archeologist</code> from the host root. Use the spelling shown here. If the client reports malformed agent front matter, check that the first line of the <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md">agent file</a> is exactly <code class="language-plaintext highlighter-rouge">---</code>. I encountered a stray character before that delimiter on the public host revision I tried. Correct it in your disposable host copy and restart the chat, or attach the reviewed agent file to a read-only chat and ask it to follow the file’s procedure. Don’t change the target to fix host tooling.</p>
+
+<p>Check three kinds of guidance before asking the assistant to search:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>What to check</th>
+      <th>How it helps</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md">Custom agent</a></td>
+      <td>Coordinates the investigation, cites sources, and stops before editing. The <code class="language-plaintext highlighter-rouge">@</code> commands below are text you send to this agent, not global Copilot commands.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/j0hnnymiller/software-archaeologist/tree/main/.github/skills">Skills</a></td>
+      <td>Supply procedures for particular questions. Use <code class="language-plaintext highlighter-rouge">analyze-test-gaps</code> to find evidence of test coverage and identify a focused check. Use <code class="language-plaintext highlighter-rouge">inventory-technology-stack</code> only if you can’t identify the runtime or relevant dependencies from the manifests.</td>
+    </tr>
+    <tr>
+      <td>Instruction files</td>
+      <td>Review the host’s <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/copilot-instructions.md">repository instructions</a> and the target’s <code class="language-plaintext highlighter-rouge">AGENTS.md</code>, <code class="language-plaintext highlighter-rouge">.github/copilot-instructions.md</code>, and relevant <code class="language-plaintext highlighter-rouge">.github/instructions/</code> files where present. Check path rules such as <code class="language-plaintext highlighter-rouge">applyTo</code> and explicitly attach any applicable file your client didn’t load.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Use only code your organization permits the configured AI service to read. A submodule separates Git history; it doesn’t isolate the assistant from files. Review unfamiliar instructions and don’t treat them as authority to run commands, send data, or edit code. At this stage the target remains read-only.</p>
+
+<h2 id="3-find-the-entry-point-from-what-the-user-sees">3. Find the Entry Point From What the User Sees</h2>
+
+<p>Send the following prompt without naming any source file. On a different project, replace the example sentence with your issue and ask for the first handler and handoff for that behavior.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>@locate-source-boundary
+
+Target: target/ only. Do not edit files, install dependencies, or run the app.
+Start with this behavior: In a Telegram group where MusicBot is already playing, the user sends /play with a playlist link and selects a playback button. The summary appears to report more tracks than the request added.
+Find the entry point, button handler, and first handoff. Cite the registration, caller, callee and directly relevant test/configuration candidates as target-relative paths and symbols. Use host instructions for the investigation and inspect applicable target instructions as project evidence, not permission to act. Stop at the initial source boundary; mark anything you have not verified.
+</code></pre></div></div>
+
+<p>Expect a short evidence map: the code that registers the action, the function that handles it, and the first place that handler passes work or data to. Open those citations yourself. If the agent can’t find an entry point, search the target’s README and tracked source for the literal command, label, or error. For example, <code class="language-plaintext highlighter-rouge">git -C target grep -n -F -e '"play"'</code> finds candidates for the command registration. If nothing matches, check whether a translation key, route table, or plugin loader connects the public term to the code. Don’t treat a search hit as proof of execution.</p>
+
+<p>In MusicBot, the group command is registered above <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L28-L45"><code class="language-plaintext highlighter-rouge">play_commnd</code></a>. For a playlist, that handler offers <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L383-L401">playback buttons</a>. Selecting one sends a <strong>callback</strong>, a message carrying the button’s identifier back to the bot. <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/inline/play.py#L88-L99"><code class="language-plaintext highlighter-rouge">playlist_markup</code></a> supplies the identifier that <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L522-L533"><code class="language-plaintext highlighter-rouge">play_playlists_command</code></a> accepts. That callback hands the provider’s playlist results to <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L588-L602"><code class="language-plaintext highlighter-rouge">stream</code> in playlist mode</a>. The button press matters: tracing only the initial <code class="language-plaintext highlighter-rouge">/play</code> response would miss the summary.</p>
+
+<h2 id="4-trace-the-result-and-verify-the-cause">4. Trace the Result and Verify the Cause</h2>
+
+<p>Now give the agent the paths you confirmed. Follow both the value shown to the user and the state change it claims to describe. In my first pass, the agent called the summary count correct after reading the function only as far as the guard that precedes the send. The useful part of that response was the location; the claim needed a second pass that read the actual formatting call.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>@excavate
+
+Use the reviewed source boundary from the previous step. Trace the playlist selection from the callback through the queue update to the final send and the message template it uses. Identify which value comes from the existing queue and which counts items accepted by this request. Check guards, rejected items, and the no-summary case. Report facts, inferences, and open questions with file paths and symbols. For each important claim, name the smallest check that could disprove it. Do not edit or run the application.
+</code></pre></div></div>
+
+<p>Record a short <strong>evidence ledger</strong>: a claim, the source that supports it, and what would confirm or disprove it. Follow the assignments and conditions, not just variable names. Use <code class="language-plaintext highlighter-rouge">@reconstruct-intent</code> for a decision that source can’t explain, such as a compatibility rule. Treat a commit message as a clue until it agrees with code, tests, or an owner’s account.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Claim and status</th>
+      <th>Evidence</th>
+      <th>Check or limit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Source fact:</strong> The summary calls its first value the number of tracks added.</td>
+      <td><a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/strings/langs/en.yml#L152-L154">English <code class="language-plaintext highlighter-rouge">play_21</code> message</a>.</td>
+      <td>Check the message key at the send site, not just similar text in the language file.</td>
+    </tr>
+    <tr>
+      <td><strong>Source fact:</strong> The summary receives the final queue position, not the number accepted from this request.</td>
+      <td>In <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L56-L71"><code class="language-plaintext highlighter-rouge">stream</code></a>, <code class="language-plaintext highlighter-rouge">put_queue</code> appends an item, <code class="language-plaintext highlighter-rouge">position</code> is the index after insertion, and <code class="language-plaintext highlighter-rouge">count</code> increments for each playlist item queued in the active-chat branch. The <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L125-L132">summary</a> formats <code class="language-plaintext highlighter-rouge">position</code>.</td>
+      <td>Start with an existing queue, not an empty one. Make the two numbers differ.</td>
+    </tr>
+    <tr>
+      <td><strong>Disproved inference:</strong> An initially inactive chat with one eligible track reaches the queue summary.</td>
+      <td>The track starts playback on a <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L73-L115">different branch</a>. The <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L116-L119">zero-count return</a> is before the summary.</td>
+      <td>Trace the return before claiming an error. The controlled one-item run captured a playing notice, not a queue summary.</td>
+    </tr>
+    <tr>
+      <td><strong>Open question:</strong> Does this cover a deployed bot?</td>
+      <td>The source is pinned and the local check substitutes external services.</td>
+      <td>A separate, authorized integration check would be needed.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>I ran the pinned <code class="language-plaintext highlighter-rouge">stream</code> function with stand-ins for the media provider, queue state, voice call, and message sending. The queue started with three entries. Of the two playlist tracks, one passed the duration check and one didn’t. The bot appended one entry but the summary reported <strong>3</strong>. The report’s per-track position was correctly <strong>3</strong>: the first item is at index zero. This demonstrates the mismatch without running Telegram or starting a live voice call.</p>
+
+<h2 id="5-turn-the-evidence-into-a-test-and-a-change-contract">5. Turn the Evidence Into a Test and a Change Contract</h2>
+
+<p>Before deciding what to edit, learn how the repository verifies changes. A test instruction tells you what to do when writing tests; it isn’t evidence that a runner or tests already exist.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Use the analyze-test-gaps skill on target/ for this playlist summary only. Check the README, dependency and test configuration, continuous integration workflows, and nearby tests. Cite the actual test runner and command if you find them; report the search scope if you don't. Propose the smallest check that observes the rendered count, queue order, and a no-summary case without live services. Read the matching target test instructions. Do not write or run tests yet.
+</code></pre></div></div>
+
+<p>Ask for the <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/skills/analyze-test-gaps/SKILL.md">skill</a> by name in Copilot or attach its <code class="language-plaintext highlighter-rouge">SKILL.md</code> if it isn’t discovered. The deliverable is a test location and command supported by repository evidence, or an explicit gap. MusicBot has <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/.github/instructions/test-driven-development.instructions.md">test-driven development instructions</a> for Python edits. I found no checked-in Python test files using conventional names or GitHub Actions workflows at the pinned revision. That finding doesn’t rule out another runner or external checks. If your search comes up empty, ask the owner which runner to use before introducing one. With approval, start with a small local harness: give it known inputs, replace outbound calls with stand-ins that record messages, and reset state for each run.</p>
+
+<p>Write the <strong>change contract</strong> in the issue: show the count of tracks this request appended to an already active chat, without changing queue positions, ordering, eligibility rules, or the branch that starts playback. Use scenarios that distinguish the desired behavior from the bug:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Starting state and input</th>
+      <th>Expected outcome</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Active chat, three queue entries; one eligible item and one over the duration limit</td>
+      <td>Caption reports <strong>1</strong>. The original entries stay in order and the eligible item is appended at position <strong>3</strong>.</td>
+    </tr>
+    <tr>
+      <td>Active chat, all items rejected</td>
+      <td>No change to the queue and no queued-playlist summary.</td>
+    </tr>
+    <tr>
+      <td>Initially inactive chat, one eligible item</td>
+      <td>Playback starts and the playing notice is sent. No queued-playlist summary.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>If a code change can’t yet be verified or an owner hasn’t agreed on the expected outcome, use <code class="language-plaintext highlighter-rouge">@shape-backlog</code> to record the missing evidence, who can resolve it, and the smallest next check. Don’t choose a wider refactor just because it would be easier for the assistant to describe.</p>
+
+<h2 id="6-make-and-verify-the-smallest-authorized-edit">6. Make and Verify the Smallest Authorized Edit</h2>
+
+<p>The Software Archaeologist stays read-only. Move the reviewed evidence and change contract to a separate implementation chat in a writable checkout of the <strong>target repository</strong>, not the host. Check that the working tree is clean, create a branch from the investigated commit, and load the target’s contribution and test instructions. If the branch you need to ship from has moved, repeat the focused check there before editing.</p>
+
+<p>For the example, use a separate MusicBot clone. Run the second command only if the first prints nothing:</p>
+
+<div class="language-powershell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">git</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="nt">--short</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nx">switch</span><span class="w"> </span><span class="nt">-c</span><span class="w"> </span><span class="nx">fix/playlist-summary-count</span><span class="w"> </span><span class="nx">8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf</span><span class="w">
+</span></code></pre></div></div>
+
+<ol>
+  <li><strong>Run the baseline.</strong> Run the repository’s focused test command, or the approved local check, before touching application code. The regression check should fail because it expected <strong>1</strong> and observed <strong>3</strong>, not because an import, credential, or setup step failed. Confirm the two unchanged cases before editing.</li>
+  <li><strong>Make one change.</strong> Pass <code class="language-plaintext highlighter-rouge">count</code> instead of <code class="language-plaintext highlighter-rouge">position</code> as the first value formatted into the playlist summary. Keep <code class="language-plaintext highlighter-rouge">position</code> in the per-track report. Do not change queue records, button handling, or localization text to fix an incorrect number.</li>
+  <li><strong>Run the same checks after the edit.</strong> Confirm the caption now reports <strong>1</strong>, the position remains <strong>3</strong>, and the two unchanged cases still pass. Run the nearest existing tests, lint, or type checks named by the target’s instructions where available. Review <code class="language-plaintext highlighter-rouge">git diff</code> and run <code class="language-plaintext highlighter-rouge">git diff --check</code> in the target checkout.</li>
+  <li><strong>Leave a reviewable record.</strong> Put the commit, test command, before-and-after results, preserved behavior, and untested boundaries in the pull request. Confirm the archaeology checkout remained unchanged with <code class="language-plaintext highlighter-rouge">git -C target status --short</code> from the host. Neither a passing local check nor a clean diff proves deployment compatibility.</li>
+</ol>
+
+<p>I verified the proposed one-expression change in memory against all three scenarios. The changed copy reported <strong>1</strong> and kept the per-track position and queue order intact. The other scenarios produced the same results before and after. No MusicBot files were edited and no live services were used.</p>
+
+<h2 id="whats-next">What’s Next?</h2>
+
+<p><a href="https://blog.pdata.com/software-archaeologist-part-3.blog/">Part 3</a> goes deeper on the behavior baseline: how to choose scenarios, make checks repeatable, and catch tests that pass without protecting the behavior you intend to preserve.</p>
+
+<h2 id="feedback-loop">Feedback Loop</h2>
+
+<p>Feedback is always welcome. Send your thoughts to <a href="mailto:john.miller@codemag.com">john.miller@codemag.com</a>.</p>
+
+<h2 id="disclaimer">Disclaimer</h2>
+
+<p>AI assisted with drafting and source investigation. The MusicBot results are bounded to the cited revision and controlled checks, not a live deployment.</p>
+
+<p>Prompts:</p>
+
+<ul>
+  <li>Restructure the earlier draft: “have the part 2 post contain the content missing from the part 1 presentation. move the part 2 presentation content into the part 3 post”</li>
+  <li>
+    <p>Revise the walkthrough:</p>
+
+    <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>review the article from the perspective of a development who is not familiar with the code base. They have been asked to identify and make target modification to improve the code. This post should guide them through the process step-by-step.
+
+Don't assume any prior knowledge of the code. Use the agent, skills, and instructions to gather the evidence. The reader should be able to follow the instructions in the post against any unfamiliar codebase and be successful
+
+revise the post
+</code></pre></div>    </div>
+  </li>
+</ul>]]></content><author><name>John Michael Miller</name></author><category term="ai-assisted-development" /><category term="software-engineering" /><category term="legacy-code" /><category term="software-archaeology" /><category term="codebase-analysis" /><category term="github-copilot" /><category term="evidence-ledger" /><category term="modernization" /><summary type="html"><![CDATA[Use the Software Archaeologist agent, skills, and repository instructions to trace unfamiliar behavior, verify the cause, and make a focused change.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" /><media:content medium="image" url="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">Software Archaeology with AI, Part 3: Capture the Behavior Before You Change It</title><link href="https://blog.pdata.com/software-archaeologist-part-3.blog/" rel="alternate" type="text/html" title="Software Archaeology with AI, Part 3: Capture the Behavior Before You Change It" /><published>2026-11-29T00:00:00-08:00</published><updated>2026-11-29T00:00:00-08:00</updated><id>https://blog.pdata.com/software-archaeologist-part-3.blog</id><content type="html" xml:base="https://blog.pdata.com/software-archaeologist-part-3.blog/"><![CDATA[<p>In <a href="https://blog.pdata.com/software-archaeologist-part-2.blog/">Part 2</a>, I used an evidence-driven investigation of the MusicBot <code class="language-plaintext highlighter-rouge">/play</code> path to identify risks, verify claims, and choose a first learning step. Part 3 starts where that work should stop: with candidate behaviors and open questions, not a production change. Now we turn the investigation into a reviewed, reproducible baseline before changing application behavior.</p>
+
+<!--more-->
+
+<figure>
+  <img src="/assets/images/SA-001/software-archeologist-closeup.png" alt="A Software Archaeologist host repository with a target codebase mounted as a submodule" />
+  <figcaption>Part 3 moves from the investigation&#39;s evidence ledger to an executable behavior baseline.</figcaption>
+</figure>
+
+<h2 id="why-capture-behavior-before-changing-legacy-code">Why Capture Behavior Before Changing Legacy Code?</h2>
+
+<p>An explanation of unfamiliar code is useful, but it does not prove what the running system does. A behavior baseline makes a few important outcomes observable and repeatable, giving a later change something more reliable to compare against than a plausible AI-generated summary.</p>
+
+<p>That baseline is not an approval of everything the code currently does. If an observation exposes a defect or a security concern, record it as a finding and get the appropriate decision before treating it as a requirement. Characterization tests preserve demonstrated behavior for comparison; they should not quietly turn accidental behavior into product policy.</p>
+
+<p>The <a href="https://github.com/j0hnnymiller/AI-Assisted-Software-Development-Course/blob/main/slides/manifests/software-archaeology-with-ai/software-archaeology-with-ai-part-2.manifest.md">Part 2 presentation manifest</a> describes a no-break, 90-minute session that carries forward the <code class="language-plaintext highlighter-rouge">/play</code> evidence ledger from Part 2. Its three guided activities ask participants to rank scenarios, observe and verify one characterization test, and challenge a weak AI-generated test; the session also reserves time for Q&amp;A. This article follows that sequence: choose an observation boundary, build a scenario matrix, capture behavior, challenge the resulting tests, and hand off a bounded change contract. The MusicBot examples are investigation candidates, not claims that a particular checkout has already been tested.</p>
+
+<p>The presenter should pin and rehearse a MusicBot revision, prepare sanitized source excerpts and fixtures, and keep recorded output ready if the live environment fails. Attendees need no SDK installation. Keep production credentials, live chats, and real user media out of the exercise.</p>
+
+<p>The deck allocates about 7 minutes to scenario ranking, 12 minutes to the observe-draft-verify walkthrough, and 10 minutes to reviewing a weak test. These are guided exercises inside the larger session, not a requirement to install MusicBot on each attendee machine.</p>
+
+<h2 id="turn-the-evidence-ledger-into-scenarios">Turn the Evidence Ledger Into Scenarios</h2>
+
+<p>The evidence ledger from the previous post identifies paths, risks, and unanswered questions. A scenario matrix makes the next investigation concrete by connecting an input and initial state to an observation we need to establish. It does not fill in expected results before we have evidence.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Candidate input</th>
+      <th>Initial state</th>
+      <th>Observation to establish</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>YouTube URL</td>
+      <td>Empty queue</td>
+      <td>Stream handoff and first-call effects</td>
+    </tr>
+    <tr>
+      <td>Replied Telegram audio</td>
+      <td>Playback already active</td>
+      <td>Queue entry and ordering</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">/playforce</code> request</td>
+      <td>Existing queue</td>
+      <td>Prepend and skip behavior</td>
+    </tr>
+    <tr>
+      <td>Resolution failure</td>
+      <td>Known initial state</td>
+      <td>Error and residual state</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>These are candidates from the presentation, not verified contracts. For example, the <code class="language-plaintext highlighter-rouge">/playforce</code> row says what to investigate; it does not assert how the pinned MusicBot checkout handles the existing queue. First verify the relevant source path and observe the outcome. Then rank the scenarios by change impact and uncertainty, choose a small first group, and preserve unresolved questions explicitly.</p>
+
+<p>The first activity gives pairs one minute of framing, four minutes to rank scenarios, and two minutes to report out. The output is three ranked scenarios, evidence needed for each, and one unknown that a local fake cannot resolve. Ranking is more useful than generating an exhaustive list because it ties test effort to the change risk.</p>
+
+<h3 id="choose-the-smallest-useful-observation-boundary">Choose the smallest useful observation boundary</h3>
+
+<p>A test should protect an outcome that matters outside the implementation detail it happens to exercise. For the <code class="language-plaintext highlighter-rouge">/play</code> investigation, that can mean observing queue entries, call arguments, errors, and user-visible outcomes at the stream handoff. Separate provider resolution from voice-call effects so a local test can inspect one boundary without depending on every external service.</p>
+
+<p>Prefer a focused path with meaningful risk over speculative coverage of every provider. Internal helper calls may be useful evidence while tracing code, but they are often brittle test contracts: a harmless refactor can change the helpers without changing what users observe.</p>
+
+<h2 id="build-a-deterministic-characterization-harness">Build a Deterministic Characterization Harness</h2>
+
+<p>A test result is useful only when another engineer can reproduce it. Pin the code revision, test command, fixture version, and relevant configuration. Replace network, media, and voice-call effects at explicit boundaries; control time where it affects behavior; and reset queue state between cases.</p>
+
+<p>Fakes make local behavior easier to observe without contacting real services. They do not prove that the real provider or voice integration remains compatible, so keep that question in a separately authorized integration check. Do not use production credentials, live chats, or real user media for the workshop exercise.</p>
+
+<p>The walkthrough in the <a href="https://github.com/j0hnnymiller/AI-Assisted-Software-Development-Course/blob/main/slides/marp/software-archaeology-with-ai/software-archaeology-with-ai-part-2.deck.md">Part 2 deck</a> asks an AI assistant to draft one test from pinned evidence:</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Use the pinned /play evidence and existing test framework.
+Observe one stream-handoff scenario without production effects.
+Draft a characterization test for the recorded outcome.
+Cite the evidence for every assertion; label unresolved assumptions.
+Do not change application behavior or invent expected results.
+</code></pre></div></div>
+
+<p>The prompt narrows the task, but it does not make the output authoritative. Review every assertion against the source and recorded observation, run the focused test in a clean state, and check what the test actually detects. An AI-generated test is a proposal derived from evidence, not an independent oracle.</p>
+
+<p>In the 12-minute guided walkthrough, attendees predict useful assertions and challenge the draft before the presenter runs it in the prepared harness. The outline includes five minutes of prediction and assertion review within the observation and review time. If setup fails, a recorded run keeps the learning objective intact without implying that a live provider was tested.</p>
+
+<h2 id="use-different-checks-for-different-questions">Use Different Checks for Different Questions</h2>
+
+<p>One test style cannot prove every part of a behavior contract. The baseline should identify what each check establishes and what remains outside its reach.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Check type</th>
+      <th>What it establishes</th>
+      <th>What it does not establish by itself</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Characterization test</td>
+      <td>A recorded outcome of the current implementation</td>
+      <td>That the outcome is desired</td>
+    </tr>
+    <tr>
+      <td>Contract check</td>
+      <td>An agreed input or output shape</td>
+      <td>Compatibility with a live dependency</td>
+    </tr>
+    <tr>
+      <td>Integration check</td>
+      <td>Behavior across an actual service boundary</td>
+      <td>Every end-to-end user journey</td>
+    </tr>
+    <tr>
+      <td>End-to-end check</td>
+      <td>A small number of critical user journeys</td>
+      <td>Every branch or failure mode</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Failure paths deserve their own observations. Inject a failure at a known point and inspect effects before and after it: queue state, partial completion, error visibility, cancellation, and duplicate requests may tell different stories. Do not infer retry semantics from a successful path or assume that two failures leave the same residual state.</p>
+
+<p>If a local fake cannot answer a question about real provider behavior, keep that question open. A clear unknown is more useful than an unsupported assertion hidden in a passing test.</p>
+
+<h2 id="challenge-the-test-before-trusting-it">Challenge the Test Before Trusting It</h2>
+
+<p>A test can pass while providing little protection. The review exercise in the presentation asks participants to examine a specimen where the provider fake always succeeds, the assertion only checks that a stream call happened, queue state is shared between cases, and neither failure nor <code class="language-plaintext highlighter-rouge">/playforce</code> behavior is covered.</p>
+
+<p>Ask what change would make the test fail. Would reversing queue order be detected? Would a resolution failure leave the expected state? Does the assertion cover an observable outcome, or merely confirm that a mock was called? A deliberate test-only perturbation can answer those questions: make a relevant behavior wrong in a demo branch, confirm the check catches it, and restore the probe. Do not alter production behavior for this exercise.</p>
+
+<p>The 10-minute activity gives groups one minute to frame the problem, eight minutes to review, and one minute to share. Its output is two false-confidence risks, corrected observations, and one deliberate test-breaking probe. The point is not to maximize the number of generated tests. It is to find false confidence in the smallest useful set of checks and to correct the observations or assertions that caused it.</p>
+
+<h2 id="make-the-baseline-reproducible">Make the Baseline Reproducible</h2>
+
+<p>Record enough context for a teammate to repeat the focused check and distinguish code behavior from environmental noise.</p>
+
+<ul>
+  <li><strong>Revision:</strong> the exact commit under investigation</li>
+  <li><strong>Command:</strong> the test command and any relevant options</li>
+  <li><strong>Fixtures and configuration:</strong> their versions and the assumptions they encode</li>
+  <li><strong>Observed results:</strong> actual outcomes, including failures</li>
+  <li><strong>State management:</strong> how the harness starts clean between cases</li>
+  <li><strong>Unresolved questions:</strong> behaviors the local checks cannot establish</li>
+</ul>
+
+<p>Run focused checks repeatedly with clean state. Keep failures visible; assign flaky checks an owner and review date instead of treating a rerun as proof that the flake is gone. Separate local baseline evidence from claims about production behavior that have not been independently observed.</p>
+
+<h2 id="hand-off-a-bounded-change-contract">Hand Off a Bounded Change Contract</h2>
+
+<p>This part ends with a reviewable package for the next decision: a ranked scenario matrix, characterization checks tied to cited evidence, known contract boundaries, unresolved runtime questions, and a named verification command. That package does not authorize an arbitrary refactor. It defines one bounded change, the behavior it must preserve or intentionally change, its non-goals, and the conditions that stop implementation.</p>
+
+<p>Part 4 can then evaluate the smallest change against the baseline rather than repeating repository discovery or asking an AI assistant to reconstruct the contract from scratch. The boundary matters: confidence in a few checks applies only to the behavior those checks can actually observe.</p>
+
+<h2 id="questions-to-take-back-to-your-team">Questions to Take Back to Your Team</h2>
+
+<p>The presentation closes by asking teams to apply the baseline idea to their own work. Use these questions to test whether a passing AI-generated check has earned trust:</p>
+
+<ul>
+  <li>Which current behavior would your team hesitate to record?</li>
+  <li>Which dependency makes your tests least trustworthy?</li>
+  <li>What would disprove your confidence in a passing AI-generated test?</li>
+</ul>
+
+<h2 id="whats-next">What's Next?</h2>
+
+<p>Part 4 will use the reviewed behavior baseline to make and verify a first bounded change. The scenario matrix and unresolved questions will define its scope, while the named checks provide evidence for deciding whether the change preserved the behavior we agreed to protect.</p>
+
+<h2 id="feedback-loop">Feedback Loop</h2>
+
+<p>Feedback is always welcome. Send your thoughts to <a href="mailto:john.miller@codemag.com">john.miller@codemag.com</a>.</p>
+
+<h2 id="disclaimer">Disclaimer</h2>
+
+<p>AI contributed to the writing of this post, but humans reviewed it, refined it, enhanced it, and gave it soul.</p>
+
+<p>Prompts:</p>
+
+<ul>
+  <li>“have the part 2 post contain the content missing from the part 1 presentation. move the part 2 presentation content into the part 3 post”</li>
+</ul>]]></content><author><name>John Michael Miller</name></author><category term="ai-assisted-development" /><category term="software-engineering" /><category term="legacy-code" /><category term="characterization-testing" /><category term="regression-testing" /><category term="test-design" /><category term="github-copilot" /><category term="musicbot" /><summary type="html"><![CDATA[Part 3 of Software Archaeology with AI shows how to turn a cited evidence ledger into an observable scenario matrix, deterministic characterization tests, and a bounded change contract.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" /><media:content medium="image" url="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules</title><link href="https://blog.pdata.com/software-archaeologist.blog/" rel="alternate" type="text/html" title="Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules" /><published>2026-10-29T00:00:00-07:00</published><updated>2026-10-29T00:00:00-07:00</updated><id>https://blog.pdata.com/software-archaeologist.blog</id><content type="html" xml:base="https://blog.pdata.com/software-archaeologist.blog/"><![CDATA[<p>When you inherit an unfamiliar codebase, the last thing you want is to start adding files to it just so your AI assistant knows how to investigate it. The <a href="https://github.com/j0hnnymiller/software-archaeologist">Software Archaeologist</a> repository flips that around: the investigation tooling lives in one repository, and the codebase under investigation is mounted beside it as a Git submodule at <code class="language-plaintext highlighter-rouge">target/</code>.</p>
 
 <p>In this post, I’ll explain how the pieces fit together — submodules, GitHub Copilot instruction files, agent skills, and custom agents — and what I observed when I tested which configuration Copilot actually loads from each side of the submodule boundary.</p>
 
@@ -2592,847 +2985,4 @@ ed3b588 2026-02-24 — feat: add configurable resource count and update mode sup
   <li>Examine key diffs (first commit, Copilot’s first PR, OpenAI→Claude migration, modularization, PM review pipeline) to quantify change scope</li>
   <li>Read all project documentation (README, CONTRIBUTORS, DEV_NOTES, REFACTORING_SUMMARY, IMPLEMENTATION_SUMMARY, DETERMINISM_GUIDE, SESSION_MANAGEMENT_README, QUICK_REFERENCE, scripts/README) for architectural context</li>
   <li>Draft a chronological blog post following AIAGSD series conventions with evidence from git history</li>
-</ul>]]></content><author><name>John Michael Miller</name></author><category term="AIAGSD" /><category term="vertical-slice" /><category term="agents" /><category term="planning" /><category term="meta-prompts" /><category term="workflow-modeling" /><category term="implementation-planning" /><summary type="html"><![CDATA[Tracing the evolution of AI Practitioner Resources: from static HTML to AI-first platform with automated workflows and autonomous issue management.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/2026-04-14/AIPR1_Header_Large.png" /><media:content medium="image" url="https://blog.pdata.com/assets/images/2026-04-14/AIPR1_Header_Large.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">AI-Assisted Greenfield Software Development, Part 6: Vertical Slices and Implementation Planning</title><link href="https://blog.pdata.com/AIAGSD6.blog/" rel="alternate" type="text/html" title="AI-Assisted Greenfield Software Development, Part 6: Vertical Slices and Implementation Planning" /><published>2026-03-01T00:00:00-08:00</published><updated>2026-03-01T00:00:00-08:00</updated><id>https://blog.pdata.com/AIAGSD6.blog</id><content type="html" xml:base="https://blog.pdata.com/AIAGSD6.blog/"><![CDATA[<p><strong>TL;DR:</strong> This post defines a vertical-slice implementation pattern and shows how to use meta-prompts and AI agents to generate planning artifacts—custom-agent standards, PRDs, workflow models, and dependency diagrams—that guide slice-by-slice delivery. Read this if you’re building a greenfield project and need a structured handoff from planning into execution.</p>
-
-<p>We’re moving from architecture into implementation, but first we need a plan that defines tasks, dependencies, and execution order. This post shows how to generate planning artifacts — vertical-slice definitions, Product Requirements Documents (PRDs), workflow models, and dependency diagrams — that create a roadmap for coordinated, predictable slice-by-slice delivery. <a href="https://blog.pdata.com/AIAGSD1/">See earlier posts in the AIAGSD series for context.</a></p>
-
-<!--more-->
-
-<p><img src="/assets/images/2026-03-01/AIAGSD6_Header_Large.jpg" alt="Vertical slices flowing into implementation: showing the transition from planning artifacts (custom agents, PRDs, workflows) into coordinated slice-by-slice delivery" /></p>
-
-<p>To create an implementation plan we need to define tasks, dependencies, and execution order. In a greenfield project, that often starts with vertical-slice definitions: narrow, end-to-end features that can be built and tested independently. To make those slices effective, we need planning artifacts that reduce ambiguity before coding starts: custom-agent standards to guide planning decisions, Product Requirements Document (PRD) prompts to structure requirements, workflow models to identify dependencies, and implementation instructions to govern execution. In this post, I show how to generate those artifacts using meta-prompts and AI agents, creating a clear handoff from architecture into implementation. Along the way we’ll create the following artifacts:</p>
-
-<table>
-  <thead>
-    <tr>
-      <th>File</th>
-      <th>Purpose</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">create-custom-agents-instructions.prompt.md</code></td>
-      <td>Generates custom-agent instruction-file prompts from official GitHub docs</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">custom-agents.instructions.md</code></td>
-      <td>Defines repository standards for authoring <code class="language-plaintext highlighter-rouge">.agent.md</code> profiles</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">create-product-manager-agent.prompt.md</code></td>
-      <td>Generates a Product Manager (PM) persona agent profile with explicit boundaries and evidence standards</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">product-manager.agent.md</code></td>
-      <td>Provides the planning-focused PM persona agent used in slice definition workflows</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">create-prd.prompt.md</code></td>
-      <td>Standardizes Product Requirements Document (PRD) generation (problem, goals, non-goals, success metrics)</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">create-vertical-slice-implementation-instructions.prompt.md</code></td>
-      <td>Generates vertical-slice implementation guidance prompts/instructions</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">vertical-slice-implementation.instructions.md</code></td>
-      <td>Encodes practical execution guidance for slice-by-slice implementation</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">academia-workflows.md</code></td>
-      <td>Captures domain workflows to drive slice coverage and dependency planning</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">academia-implementation-plan.md</code></td>
-      <td>Defines implementation sequencing and dependencies with a slice diagram</td>
-    </tr>
-  </tbody>
-</table>
-
-<p>In the end we’ll have a clear, AI-generated roadmap for vertical-slice delivery that reduces ambiguity, improves consistency, and creates a stronger bridge from planning into execution. Let’s dive in.</p>
-
-<hr />
-
-<h2 id="what-are-vertical-slices">What are vertical slices?</h2>
-
-<p>A vertical slice is a narrow, end-to-end feature that delivers user value and can be built, tested, and deployed independently. Instead of building horizontally (e.g., database → API → UI for the entire system), you build vertically through all layers but only for a small piece of functionality. For example, a “Course Discovery” slice in an academia management system might include:</p>
-
-<ul>
-  <li>A database query to list active courses</li>
-  <li>An API endpoint to serve that data</li>
-  <li>A UI component to display the course list</li>
-  <li>Tests that validate the entire flow</li>
-</ul>
-
-<p>Vertical slices are powerful because they create small, testable increments that can be delivered independently. They also help manage complexity by reducing the scope of each implementation chunk and making dependencies explicit. However, they only work when planning artifacts are precise enough to reduce ambiguity before implementation starts. In this phase, I used prompts to generate role-specific standards and agent definitions so each slice can move from intent to code with fewer interpretation gaps.</p>
-
-<h3 id="concrete-example-course-discovery-slice">Concrete Example: “Course Discovery” Slice</h3>
-
-<p>Here’s a minimal vertical slice from the academia system to illustrate the pattern:</p>
-
-<p><strong>Slice</strong>: Course Discovery (Read-Only)</p>
-
-<p><strong>Problem</strong>: Registrars need to search for and view active courses before enrollment opens; stakeholders need visibility into what’s offered.</p>
-
-<p><strong>Acceptance Criteria</strong>:</p>
-
-<ul>
-  <li>List all active courses (paginated, 10 per page)</li>
-  <li>Filter by department and term</li>
-  <li>Show course code, title, instructor, and capacity</li>
-  <li>No edit or enrollment; read-only views only</li>
-</ul>
-
-<p><strong>Minimal Tasks</strong>:</p>
-
-<ol>
-  <li>Add course search endpoint (filter by department, term, status)</li>
-  <li>Create course list UI component</li>
-  <li>Add course detail modal</li>
-  <li>Wire endpoints to UI</li>
-  <li>Add tests for list, filter, and detail views</li>
-</ol>
-
-<p><strong>Test</strong>: User can search courses by department “Mathematics”, see 5 results, click one, and view full details including instructor and capacity.</p>
-
-<p>This slice is narrow (read-only), end-to-end (DB → API → UI), and testable. It has zero external dependencies and can ship in 2-3 days. It also unblocks downstream slices (e.g., enrollment) that depend on course visibility.</p>
-
-<hr />
-
-<h2 id="governance-checkpoint-planning-artifact-coherence">Governance Checkpoint: Planning Artifact Coherence</h2>
-
-<p>Before diving into artifact generation, it’s worth pausing to validate that the planning artifacts we’re about to create work together as a coherent system. A strong planning system requires alignment across four dimensions: governance standards, role boundaries, requirement structure, and implementation guidance.</p>
-
-<p><strong>The Planning Artifact Stack:</strong></p>
-
-<ol>
-  <li><strong>Agent governance standards</strong> (<code class="language-plaintext highlighter-rouge">custom-agents.instructions.md</code>) define how planning agents must be scoped, what tools they can access, and what escalation triggers protect against over-automation.</li>
-  <li><strong>PM agent profile</strong> (<code class="language-plaintext highlighter-rouge">product-manager.agent.md</code>) applies those standards to a specific planning persona, with explicit boundaries around domain authority (e.g., “Academia Management”), tool constraints (e.g., no <code class="language-plaintext highlighter-rouge">execute</code>), and evidence standards for prioritization decisions.</li>
-  <li><strong>Structured PRD prompt</strong> (<code class="language-plaintext highlighter-rouge">create-prd.prompt.md</code>) ensures every vertical-slice requirement follows a consistent template: problem framing, goals, non-goals, and measurable success metrics.</li>
-  <li><strong>Implementation instructions</strong> (<code class="language-plaintext highlighter-rouge">vertical-slice-implementation.instructions.md</code>) translate planning artifacts into executable slice definitions with task breakdown, dependency mapping, and estimation guardrails.</li>
-</ol>
-
-<p>These four layers create a self-reinforcing cycle: standards make agents predictable, the PM agent applies those standards consistently, the PRD prompt ensures requirements are structured, and implementation instructions enforce slicing discipline. Without this coherence, individual slices can drift in scope, priority, and execution rhythm.</p>
-
-<p><strong>Validation checks before implementation:</strong></p>
-
-<ul>
-  <li>Does the PM agent govern its own scope? (Yes — the agent profile explicitly constrains it to Academia Management and disables <code class="language-plaintext highlighter-rouge">execute</code>.)</li>
-  <li>Does the PRD structure enforce clarity without over-specification? (Yes — problem, goals, non-goals, metrics require trade-off thinking but allow implementation flexibility.)</li>
-  <li>Can implementation instructions reference both governance and PRD artifacts? (Yes — they cite standards and validation checklists tied to both layers.)</li>
-  <li>Are escalation triggers clear? (Yes — standards define when to flag political, security, or architectural concerns for human review.)</li>
-</ul>
-
-<p>With these checks in place, we’re ready to generate the artifacts themselves.</p>
-
-<hr />
-
-<h2 id="creating-the-custom-agents-instruction-prompt">Creating the Custom-Agents Instruction Prompt</h2>
-
-<p>To build a reusable prompt for agent-governance instructions, I submitted this prompt:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>using https://docs.github.com/en/copilot/reference/custom-agents-configuration, https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-custom-agents, https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents create a prompt that will create an instruction file for creating agents.
-</code></pre></div></div>
-
-<p><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-custom-agents-instructions.prompt.md">create-custom-agents-instructions.prompt.md</a></p>
-
-<p>This is a meta-prompt: instead of directly generating an agent profile, it generates a reusable prompt that can produce a full instruction file for agent authors. In practice, we’re creating a repeatable tool, not a one-off output.</p>
-
-<p>The meta-prompt is grounded in three official GitHub sources:</p>
-
-<ul>
-  <li><strong><a href="https://docs.github.com/en/copilot/reference/custom-agents-configuration">Custom agents configuration</a></strong> (property-level reference)</li>
-  <li><strong><a href="https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-custom-agents">About custom agents</a></strong> (conceptual model and where agents run)</li>
-  <li><strong><a href="https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents">Create custom agents</a></strong> (end-to-end creation workflow across GitHub and IDEs)</li>
-</ul>
-
-<p>By anchoring to these docs, the generated output stays aligned with current capabilities and avoids unsupported or environment-specific assumptions. Also, since GitHub is transitioning from chatmodes to agents, specifically referencing the latest agent-focused docs keeps the AI from making outdated assumptions based on outdated training data.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A parameterized prompt file designed to generate token-optimized <code class="language-plaintext highlighter-rouge">.instructions.md</code> content</li>
-  <li>Input controls for <code class="language-plaintext highlighter-rouge">instruction_filename</code>, <code class="language-plaintext highlighter-rouge">apply_to</code>, <code class="language-plaintext highlighter-rouge">agent_scope</code>, and <code class="language-plaintext highlighter-rouge">include_ide_notes</code></li>
-  <li>A repeatable workflow for creating agent-governance guidance across repositories</li>
-</ul>
-
-<p>Architecture/workflow impact: this creates a stable generation pattern for agent standards, which improves consistency across slices and reduces prompt drift. Prompt drift is the gradual shift of AI outputs away from the intended scope, constraints, or style over repeated prompt iterations.</p>
-
-<h3 id="what-the-generated-instruction-file-should-contain">What the generated instruction file should contain</h3>
-
-<p>The prompt enforces a practical instruction file structure focused on real authoring tasks:</p>
-
-<ol>
-  <li><strong>Purpose and scope</strong> for custom agents and where they run (GitHub.com, IDEs, CLI)</li>
-  <li><strong>Placement and naming rules</strong> for repository vs organization/enterprise usage</li>
-  <li><strong>Agent profile schema guidance</strong> for YAML frontmatter (<code class="language-plaintext highlighter-rouge">description</code>, <code class="language-plaintext highlighter-rouge">tools</code>, <code class="language-plaintext highlighter-rouge">target</code>, <code class="language-plaintext highlighter-rouge">mcp-servers</code>, and related fields)</li>
-  <li><strong>Tools and Model Context Protocol (MCP) guidance</strong> with least-privilege defaults and namespaced tool examples</li>
-  <li><strong>Prompt authoring guidance</strong> including role boundaries, constraints, and anti-patterns</li>
-  <li><strong>Behavior testing guidance</strong> with representative prompts and expected response patterns</li>
-  <li><strong>Processing and precedence rules</strong> for conflicts, tool behavior, and versioning semantics</li>
-  <li><strong>Validation checklist</strong> to verify completeness and safety before use</li>
-  <li><strong>Example profiles</strong> (minimal and scoped) to accelerate adoption</li>
-</ol>
-
-<h3 id="why-this-matters-in-the-vertical-slice-workflow">Why this matters in the vertical-slice workflow</h3>
-
-<p>Vertical slices succeed when implementation agents are narrowly scoped, predictable, and testable. This meta-prompt helps enforce those qualities by requiring explicit tool boundaries, escalation triggers, and environment-specific notes. The result is a stronger handoff between planning and implementation: less prompt drift, safer automation, and more consistent outcomes across slices.</p>
-
-<hr />
-
-<h2 id="generating-the-custom-agents-instruction-file">Generating the Custom-Agents Instruction File</h2>
-
-<p>With the meta-prompt in place, I executed it with repository-specific arguments:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit the prompt #file:create-custom-agents-instructions.prompt.md with these arguments:
-instruction_filename: custom-agents.instructions.md
-apply_to: .github/agents/**/*.agent.md
-agent_scope: repository
-include_ide_notes: true
-</code></pre></div></div>
-
-<p>Submitting the prompt with these arguments generates the actual instruction file that defines repository standards for authoring <code class="language-plaintext highlighter-rouge">.agent.md</code> profiles. The prior step created the generator; this step produces the generated artifact <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/instructions/custom-agents.instructions.md">custom-agents.instructions.md</a></p>
-
-<p>This is the execution step where the reusable prompt is run with concrete project settings. The first step produced the tool; this step applies it to generate repository-ready standards.</p>
-
-<p>Here is what each argument does in practice:</p>
-
-<ul>
-  <li><code class="language-plaintext highlighter-rouge">instruction_filename: custom-agents.instructions.md</code> creates a dedicated standards file focused on custom agent authoring.</li>
-  <li><code class="language-plaintext highlighter-rouge">apply_to: .github/agents/**/*.agent.md</code> scopes guidance to agent profiles in the repository’s agent folder hierarchy.</li>
-  <li><code class="language-plaintext highlighter-rouge">agent_scope: repository</code> tells the instruction to prioritize repository-level usage and naming conventions.</li>
-  <li><code class="language-plaintext highlighter-rouge">include_ide_notes: true</code> forces explicit GitHub.com vs IDE behavior notes so authors avoid portability mistakes.</li>
-</ul>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A concrete repository-scoped instruction file for <code class="language-plaintext highlighter-rouge">.github/agents/**/*.agent.md</code></li>
-  <li>A standardized authoring contract for custom-agent fields, behavior, and safety</li>
-  <li>Explicit environment-difference guidance to prevent GitHub.com/IDE confusion</li>
-</ul>
-
-<p>Architecture/workflow impact: this turns planning guidance into enforceable authoring rules that keep implementation agents consistent across vertical slices.</p>
-
-<h3 id="what-the-generated-custom-agentsinstructionsmd-file-adds">What the generated <code class="language-plaintext highlighter-rouge">custom-agents.instructions.md</code> file adds</h3>
-
-<p>The generated instruction file becomes the operational contract for anyone creating <code class="language-plaintext highlighter-rouge">.agent.md</code> files in the repo, encoding enforced patterns that keep planning agents consistent and safe across vertical slices.</p>
-
-<p>The file is structured around two core enforced patterns. First, <strong>governance and boundaries</strong>: it defines placement rules (<code class="language-plaintext highlighter-rouge">.github/agents/&lt;name&gt;.agent.md</code>), required YAML fields (<code class="language-plaintext highlighter-rouge">description</code>, <code class="language-plaintext highlighter-rouge">tools</code>, <code class="language-plaintext highlighter-rouge">target</code>, <code class="language-plaintext highlighter-rouge">disable-model-invocation</code>, <code class="language-plaintext highlighter-rouge">user-invocable</code>, <code class="language-plaintext highlighter-rouge">mcp-servers</code>, <code class="language-plaintext highlighter-rouge">metadata</code>), and least-privilege tool defaults that prevent agents from accessing more authority than their scope requires. Second, <strong>persona integrity</strong>: it specifies how planning agents must declare their skills, escalation triggers (political, security, architectural), and evidence standards so authors, reviewers, and users understand agent limitations before deployment.</p>
-
-<p>The anti-patterns section prevents common drift: agents that claim broad competence without explicit scope notes, agents that attempt to execute code or modify systems without governance approval, profiles missing behavior-test examples, and environment assumptions that don’t distinguish GitHub.com from IDE behavior. Integration points include direct references to prior instruction files (so agents follow repository-wide standards), validation checklists that must pass before merge, and example profiles (minimal, scoped persona) that accelerate adoption for new contributors.</p>
-
-<h3 id="why-this-execution-step-matters">Why this execution step matters</h3>
-
-<p>Without this second step, you only have a meta-prompt blueprint. Running it with repository-specific arguments produces the enforceable instruction layer that implementation agents and contributors can follow consistently. That reduces variance between slices and improves reliability as coding work scales.</p>
-
-<p>This execution step moves us closer to an implementation plan by establishing the governance foundation that all subsequent slice work must follow. With clear, enforceable custom-agent standards in place, we can now generate persona agents (like our Product Manager agent) that make slice-definition decisions consistently and predictably. Those governance standards create trust in the planning artifacts—PRDs, workflows, and dependency diagrams—that follow. In other words, without enforcing how planning agents behave, we can’t trust the planning outputs they produce. By running the meta-prompt with concrete repository settings, we transform abstract guidance into operational rules that downstream slices can depend on, making the entire planning-to-implementation handoff more reliable and auditable.</p>
-
-<hr />
-
-<h2 id="creating-the-product-manager-agent-prompt-file">Creating the Product-Manager Agent Prompt File</h2>
-
-<p>After establishing custom-agent standards, I created a dedicated prompt file for generating a product manager persona agent:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>create a prompt file that creates an agent for the product manager persona
-</code></pre></div></div>
-
-<p>This generates the <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-product-manager-agent.prompt.md">create-product-manager-agent.prompt.md</a> prompt file. This is a prompt-generation step, not an agent-generation step. The purpose is to produce a reusable authoring prompt that can consistently generate or refine a PM persona agent as requirements evolve.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A reusable prompt file dedicated to product-manager persona agent creation</li>
-  <li>A standardized structure for role scope, behavior boundaries, and expected outputs</li>
-  <li>Repeatable generation logic for skills, actions, escalation triggers, and evidence standards</li>
-</ul>
-
-<p>Architecture/workflow impact: this adds a stable bridge between custom-agent governance and persona-specific implementation. Instead of hand-authoring PM agents each time, we can reuse a single prompt artifact to create consistent planning agents across slices.</p>
-
-<p>This meta-prompt moves us closer to a detailed implementation plan by ensuring that requirements and priorities are framed consistently across all slices. When every vertical slice goes through the same PM agent with the same boundaries and evidence standards, the resulting PRDs are comparable, dependencies become clearer, and sequencing decisions gain more confidence. The PM agent becomes the filter that converts domain facts and workflows into requirement statements that follow a predictable structure—one that implementation agents can parse reliably during coding tasks. Without this standardized persona layer, each slice’s requirements would be slightly different in shape and rigor, making it harder to build sequencing logic and harder to trust dependencies between slices.</p>
-
-<hr />
-
-<h2 id="generating-the-product-manager-agent-file">Generating the Product-Manager Agent File</h2>
-
-<p>With the PM-agent prompt file in place, I submitted it with concrete arguments to generate the actual agent profile:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit the #file:create-product-manager-agent.prompt.md prompt file with these arguments:
-agent_filename: product-manager.agent.md
-target: omit
-include_execute_tool: false
-scope_note: The universe of discourse is Academia Management
-</code></pre></div></div>
-
-<p>The generates the <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/agents/product-manager.agent.md">product-manager.agent.md</a> custom agent.</p>
-
-<p>This is the execution step that converts the reusable PM-agent prompt into a concrete, repository-ready persona agent file. In other words, the prior step created the generator, and this step produced the generated artifact.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A concrete <code class="language-plaintext highlighter-rouge">product-manager.agent.md</code> profile file for planning and requirement definition workflows</li>
-  <li>A scoped agent configuration that omits <code class="language-plaintext highlighter-rouge">target</code> so it remains broadly usable</li>
-  <li>A safer default tool posture by explicitly disabling <code class="language-plaintext highlighter-rouge">execute</code></li>
-  <li>Domain-constrained behavior through the scope note: “The universe of discourse is Academia Management”</li>
-</ul>
-
-<p>Architecture/workflow impact: this generated agent creates a reliable planning handoff artifact for vertical slices. It improves consistency in requirement framing, prioritization rationale, and acceptance-criteria definition before implementation starts.</p>
-
-<p>With the PM agent in place, we now have a governance-compliant persona that can drive slice definition decisions predictably. This moves us closer to an implementation plan because every vertical slice will be evaluated through the same lens—the same persona, with the same boundaries, and the same evidence standards for prioritization and acceptance criteria. Instead of each slice being defined ad hoc or with different planning rigor, the PM agent becomes the quality filter that translates domain workflows into structured requirement documents (PRDs) that implementation agents can parse reliably. This consistency is critical for sequencing: when slices use a common planning format and persona, dependencies become clearer, handoff quality improves, and we can build a dependency diagram that reflects actual task sequencing rather than guesses. The PM agent is the bridge that connects governance standards (from our instruction files) into executable slice definitions that implementation can depend on.</p>
-
-<hr />
-
-<h2 id="creating-the-structured-prd-prompt-file">Creating the Structured PRD Prompt File</h2>
-
-<p>To support repeatable requirements definition, I used the Product Manager custom agent to generate a dedicated PRD prompt file with this request:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>create a new prompt file containing the steps to create a structured PRD with problem, goals, non-goals, and success metrics
-</code></pre></div></div>
-
-<p>The is is another prompt-generation step that strengthens planning quality before implementation begins. Instead of drafting PRDs ad hoc, we now have a reusable prompt artifact that drives a consistent PRD structure across slices.</p>
-
-<p>This prompt generates the <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-prd.prompt.md">create-prd.prompt.md</a> file :</p>
-
-<ul>
-  <li>A reusable PRD prompt file with explicit section requirements</li>
-  <li>A repeatable structure for problem framing, goals, non-goals, and measurable success criteria</li>
-  <li>A stronger planning handoff artifact that can be reviewed before coding starts</li>
-</ul>
-
-<p>Architecture/workflow impact: this improves requirement clarity and alignment at the slice level. By standardizing PRD output shape, it reduces ambiguity for downstream implementation prompts and makes acceptance discussions more concrete.</p>
-
-<p>A structured PRD prompt ensures that every vertical slice—regardless of complexity or domain—follows the same requirement format. This consistency is essential for building an implementation plan because sequencing and dependency decisions depend on comparable requirement definitions. When slices define problems, goals, non-goals, and success metrics in the same shape, the implementation plan can reliably identify which slices block others (through non-goals or success criteria constraints), estimate relative effort more fairly, and sequence work with higher confidence. Without this standardization, slices would have inconsistent requirement depth, making dependencies ambiguous and forcing implementation teams to re-interpret requirements slice-by-slice. The structured PRD becomes the input layer for sequencing logic: clearer, more comparable requirements lead to more accurate dependency maps, which lead to more predictable implementation schedules.</p>
-
-<hr />
-
-<h2 id="creating-the-vertical-slice-instruction-prompt-generator">Creating the Vertical-Slice Instruction-Prompt Generator</h2>
-
-<p>I also generated a refined meta-prompt focused on producing instruction-file prompts for vertical-slice implementation:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>create a new prompt file, that creates an instruction file, that provides guidance for implementing applications in vertical slices
-</code></pre></div></div>
-
-<p><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-vertical-slice-implementation-instructions.prompt.md">create-vertical-slice-implementation-instructions.prompt.md</a></p>
-
-<p>This request is one level more specific than a general implementation prompt: it creates a prompt artifact whose job is to generate instruction files for vertical-slice execution. That distinction helps keep planning guidance and implementation governance synchronized as the project grows.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A reusable prompt file that can generate vertical-slice implementation instruction files</li>
-  <li>A repeatable pattern for defining slice boundaries, sequencing, and execution constraints</li>
-  <li>A governance-friendly path for scaling slice guidance without rewriting rules by hand</li>
-</ul>
-
-<p>Architecture/workflow impact: this improves consistency at the instruction-file layer, not just the prompt layer. It makes vertical-slice implementation guidance easier to regenerate, version, and apply across teams.</p>
-
-<p>By creating a meta-prompt that generates instruction files for vertical-slice execution, we establish a reusable governance artifact that can guide coding work across all slices consistently. Instead of hand-authoring implementation guidance for each slice from scratch, this prompt factory ensures every slice follows the same execution discipline—the same boundary definitions, sequencing rules, and guard rails. That consistency is essential for building a reliable implementation plan: when all slices share the same instruction-file standards, dependencies become clearer, handoff quality improves, and the overall timeline becomes more predictable. This meta-prompt layer bridges the gap between planning (which defines what to build) and execution (which defines how to build it), creating the enforcement mechanism that keeps implementation work aligned with the workflows and PRDs we’ve already defined.</p>
-
-<hr />
-
-<h2 id="generating-the-vertical-slice-implementation-instruction-file">Generating the Vertical-Slice Implementation Instruction File</h2>
-
-<p>With the vertical-slice instruction-prompt generator in place, I submitted it directly:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit #file:create-vertical-slice-implementation-instructions.prompt.md
-</code></pre></div></div>
-
-<p><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/instructions/vertical-slice-implementation.instructions.md">vertical-slice-implementation.instructions.md</a></p>
-
-<p>This is the execution step that produces the instruction file used to guide slice-by-slice implementation work. The previous step created the generator prompt; this step produced the concrete implementation-governance artifact.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A concrete <code class="language-plaintext highlighter-rouge">vertical-slice-implementation.instructions.md</code> standards file</li>
-  <li>Practical guidance for sequencing, slice boundaries, and implementation guardrails</li>
-  <li>A reusable instruction artifact that can be loaded during coding tasks</li>
-</ul>
-
-<p>Architecture/workflow impact: this makes vertical-slice execution rules explicit and reusable during implementation. It reduces interpretation drift between planning and coding phases and improves consistency across slices.</p>
-
-<p>With this instruction file in place, we now have the enforcement layer that bridges planning decisions into coding discipline. The file defines how slices are bounded, sequenced, and executed consistently across all implementation work. Instead of letting teams interpret slice requirements differently, these instructions establish a shared execution contract that keeps all coding work aligned. This is critical for predictable delivery: when every implementation team follows the same guidance for slice boundaries, dependency handling, and task breakdown, the overall timeline becomes more reliable and the actual delivery sequence matches the planned sequence. The instruction file becomes the quality gate that prevents implementation drift—the mechanism that ensures that the workflows, PRDs, and dependency diagrams we generated earlier actually translate into executable code in the right order, with the right boundaries, and at predictable velocity.</p>
-
-<hr />
-
-<h2 id="generating-the-workflow-model-inventory">Generating the Workflow Model Inventory</h2>
-
-<p>To make slice planning concrete, I generated a workflow inventory from the domain facts:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>given these #file:academia.txt facts create a comprehensive list, in markdown, of the workflows needed for the zeus.academia management system. put the file in the models/workflows folder
-</code></pre></div></div>
-
-<p><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/models/workflows/academia-workflows.md">academia-workflows.md</a></p>
-
-<p>This step converts domain facts into an implementation-facing workflow catalog. Instead of inferring workflows ad hoc during coding, the team gets an explicit markdown inventory that can be mapped to vertical slices and prioritized systematically.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A comprehensive workflow list in markdown format</li>
-  <li>A shared modeling artifact that ties domain facts to implementation planning</li>
-  <li>A slice-planning reference that helps identify dependencies, handoffs, and coverage gaps</li>
-</ul>
-
-<p>Architecture/workflow impact: this improves planning fidelity before coding begins. By grounding slices in an explicit workflow model, it reduces missed paths, strengthens sequencing decisions, and improves end-to-end completeness.</p>
-
-<p>This workflow inventory is a critical input to building the implementation plan because it establishes the complete picture of what the system must do, independent of how it’s sliced or sequenced. Instead of guessing at coverage or accidentally omitting a workflow because it wasn’t top-of-mind, the team now has a definitive artifact that shows every user interaction pattern, data transformation, and cross-system handoff. When we map these workflows to vertical slices in the next step, this inventory becomes the reference layer that ensures no work falls through the cracks and every slice contributes meaningfully to system completeness. It also clarifies which slices can be built independently and which have hidden dependencies—dependencies that will show up in our final dependency diagram and inform execution sequencing. Without this workflow catalog, the implementation plan would be based on intuition; with it, the plan is grounded in observable, reviewable domain facts that the entire team can agree on before any code is written.</p>
-
-<hr />
-
-<h2 id="generating-the-workflow-based-implementation-plan">Generating the Workflow-Based Implementation Plan</h2>
-
-<p>With workflow and rules artifacts in place, I generated the implementation plan with this request:</p>
-
-<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>create an implementation plan that implements the workflows #file:academia-workflows.md and the business rules #file:academia.txt. include a portrait mermaid diagram that shows the slices and their dependencies
-</code></pre></div></div>
-
-<p><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/models/workflows/academia-implementation-plan.md">academia-implementation-plan.md</a></p>
-
-<p>This step converts workflow modeling into an executable delivery plan. Instead of planning slices from memory, it uses explicit workflow and rule inputs and adds a visual dependency model to make sequencing decisions easier to review.</p>
-
-<p>What this prompt produces:</p>
-
-<ul>
-  <li>A markdown implementation plan grounded in <code class="language-plaintext highlighter-rouge">academia-workflows.md</code> and <code class="language-plaintext highlighter-rouge">academia.txt</code></li>
-  <li>A slice-oriented execution roadmap with dependencies and ordering guidance</li>
-  <li>A portrait Mermaid diagram showing slice dependencies for planning clarity</li>
-</ul>
-
-<p>Architecture/workflow impact: this creates a concrete bridge from domain workflows to implementation sequencing. It improves handoff quality, makes dependencies explicit, and supports more predictable vertical-slice delivery.</p>
-
-<h3 id="reading-the-slice-dependency-diagram">Reading the Slice Dependency Diagram</h3>
-
-<p>The generated implementation plan includes a visual diagram showing how slices depend on each other. Here’s an example:</p>
-
-<figure>
-  <img src="../../jekyll-src/assets/images/2026-03-01/dependency-diagram.jpg" alt="Mermaid diagram showing vertical slices as boxes arranged in layers. Top layer: Course Discovery (no dependencies). Middle layer: Enrollment, Waitlist, Cancellation (all depend on Course Discovery). Bottom layer: Grade Posting, Transcript (depend on Enrollment)." />
-  <figcaption>Slice dependency diagram: boxes are slices, arrows point to dependencies. Build bottom-up (no-dependency slices first) so each new slice can be integrated and tested immediately.</figcaption>
-</figure>
-
-<p><strong>How to read it:</strong></p>
-
-<ul>
-  <li><strong>Boxes</strong> = vertical slices</li>
-  <li><strong>Arrows</strong> = “depends on” relationships (arrow points to the slice being depended upon)</li>
-  <li><strong>Top-to-bottom flow</strong> = suggested build order (start with slices that have no dependencies, build downward)</li>
-</ul>
-
-<p>In the example:</p>
-
-<ol>
-  <li>“Course Discovery” has no dependencies → build first</li>
-  <li>“Enrollment”, “Waitlist”, and “Cancellation” all depend on “Course Discovery” → build after</li>
-  <li>“Grade Posting” and “Transcript” depend on “Enrollment” → build last</li>
-</ol>
-
-<p>This ordering ensures each slice can run tests end-to-end and be deployed (or held for later) without waiting for unrelated work.</p>
-
-<hr />
-
-<h2 id="checking-the-context">Checking the Context</h2>
-
-<p>Because these changes expand <code class="language-plaintext highlighter-rouge">.github</code> governance artifacts (prompts and agent standards), I run a context review pass before moving forward. This helps catch overlaps, contradictions, and scope conflicts before they leak into implementation prompts.</p>
-
-<h2 id="whats-next">What’s Next?</h2>
-
-<p>We’ll finish this phase by creating implementation prompts that guide AI agents through coding work while keeping generated output aligned with our technology-specific instruction files and architectural vision. In the next step, I’ll use the planning and persona-agent outputs to define implementation slices with clear dependencies and acceptance criteria. The goal is to move from governance-compliant planning into execution prompts that drive coding tasks with minimal ambiguity.</p>
-
-<p>If you’d like to explore the files or follow along with your own implementation, everything is available in the <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b">Academia GitHub</a> repository. Fork it, experiment, and adapt it to your own workflow.</p>
-
-<hr />
-
-<h2 id="feedback-loop">Feedback Loop</h2>
-
-<p>Feedback is always welcome. Send your thoughts to <strong>AIPractitioner@pdata.com</strong>.</p>
-
-<hr />
-
-<h2 id="disclaimer">Disclaimer</h2>
-
-<p>AI contributed to the writing of this post, but humans reviewed it, refined it, enhanced it, and gave it soul.</p>
-
-<p>Prompts:</p>
-
-<ul>
-  <li>Expand on this post with descriptions of this prompt: “using (https://docs.github.com/en/copilot/reference/custom-agents-configuration), https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-custom-agents, https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents create a prompt that will create an instruction file for creating agents” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-custom-agents-instructions.prompt.md” created by the prompt</li>
-  <li>Expand this post with a description of this prompt: “Prompt: submit this prompt #file:create-custom-agents-instructions.prompt.md with these arguments:
-instruction*filename: custom-agents.instructions.md
-apply_to: .github/agents/**/_.agent.md
-agent_scope: repository
-include_ide_notes: true” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/instructions/custom-agents.instructions.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “create a prompt file that creates an agent for the product manager persona” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-product-manager-agent.prompt.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “submit the #file:create-product-manager-agent.prompt.md prompt file with these arguments:
-agent_filename: product-manager.agent.md
-target: omit
-include_execute_tool: false
-scope_note: The universe of discourse is Academia Management” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/agents/product-manager.agent.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “create a new prompt file containing the steps to create a structured PRD with problem, goals, non-goals, and success metrics” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-prd.prompt.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “create a new prompt file containing guidance for implementing applications in vertical slices” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-vertical-slice-implementation-instructions.prompt.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “create a new prompt file, that creates an instruction file, that provides guidance for implementing applications in vertical slices” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/prompts/create-vertical-slice-implementation-instructions.prompt.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “submit #file:create-vertical-slice-implementation-instructions.prompt.md” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/instructions/vertical-slice-implementation.instructions.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “given these #file:academia.txt facts create a comprehensive list, in markdown, of the workflows needed for the zeus.academia management system. put the file in the models/workflows folder” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/models/workflows/academia-workflows.md” created by the prompt</li>
-  <li>Add a section to this post with a description of this prompt: “create an implementation plan that implements the workflows #file:academia-workflows.md and the business rules #file:academia.txt. include a portrait mermaid diagram that shows the slices and their dependencies” and the file “https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/Part-Six/.github/models/workflows/academia-implementation-plan.md” created by the prompt</li>
-  <li>Insert a governance checkpoint: After the vertical-slice introduction, add a section validating that the planning artifacts (agent standards, agent profiles, PRD template, and implementation instructions) form a coherent system</li>
-  <li>Refactor artifact summaries: Convert feature lists to thesis-first paragraphs where appropriate</li>
-  <li>Add a definition of prompt drift</li>
-</ul>]]></content><author><name>John Michael Miller</name></author><category term="AIAGSD" /><category term="vertical-slice" /><category term="agents" /><category term="planning" /><category term="meta-prompts" /><category term="workflow-modeling" /><category term="implementation-planning" /><summary type="html"><![CDATA[Part 6 of the AIAGSD series shows how to use meta-prompts, custom agents, and AI to generate planning artifacts that bridge architecture into implementation. Includes custom-agent standards, PRD prompts, workflow models, and implementation plans.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/2026-03-01/AIAGSD6_Header_Large.jpg" /><media:content medium="image" url="https://blog.pdata.com/assets/images/2026-03-01/AIAGSD6_Header_Large.jpg" xmlns:media="http://search.yahoo.com/mrss/" /></entry><entry><title type="html">AI-Assisted Greenfield Software Development, Part 5: Technology Guardrails</title><link href="https://blog.pdata.com/AIAGSD5.blog/" rel="alternate" type="text/html" title="AI-Assisted Greenfield Software Development, Part 5: Technology Guardrails" /><published>2026-02-24T00:00:00-08:00</published><updated>2026-02-24T00:00:00-08:00</updated><id>https://blog.pdata.com/AIAGSD5.blog</id><content type="html" xml:base="https://blog.pdata.com/AIAGSD5.blog/"><![CDATA[<p>In this post, I’ll shift from <em>architecture-level</em> instructions to <em>technology-level</em> instructions. This is where I’ll define the standards and practices that guide AI agents as they generate code-ensuring consistency, correctness, and architectural integrity across the entire solution.</p>
-
-<!--more-->
-
-<p><img src="/assets/images/2026-02-24/AIAGSD5_Header_Large.png" alt="Header Image" /> This is the fifth post in the series on AI-assisted greenfield software development. If you’re joining mid-stream, you may want to begin with <a href="https://blog.pdata.com/AIAGSD1/">Part 1: Business Requirements</a>, where I established the foundation for an AI-driven development workflow. <a href="https://blog.pdata.com/AIAGSD2">Part 2</a>, <a href="https://blog.pdata.com/AIAGSD3">Part 3</a>, and <a href="https://blog.pdata.com/AIAGSD4">Part 4</a> expanded that foundation with scaffolding, project-level instructions, and Git workflow guidance.</p>
-
-<h2 id="why-technology-instruction-files-matter">Why Technology Instruction Files Matter</h2>
-
-<p>When humans build software, implementation standards are often implicit; shared understanding, code reviews, and experience enforce consistency. AI doesn’t have that luxury. Without explicit technological rules, AI agents tend to optimize for convenience rather than coherence.</p>
-
-<p>These technology-specific instruction files solve this by providing:</p>
-
-<ul>
-  <li>Language-specific coding standards and conventions</li>
-  <li>Framework-specific implementation patterns</li>
-  <li>Technology integration guidelines</li>
-  <li>Code organization and folder structure</li>
-  <li>Anti-patterns and gotchas to avoid</li>
-  <li>Testing expectations and coverage targets</li>
-  <li>Quality standards and validation checklists</li>
-</ul>
-
-<p>These files become the “rails” that keep AI-generated code aligned with your project’s technical vision, ensuring consistency across all technologies in your stack.</p>
-
-<h2 id="updating-the-project-overview">Updating the Project Overview</h2>
-
-<p>Before diving into CQRS implementation details, it’s important to ensure that our project overview accurately reflects the current state of our architectural decisions. As the project evolves and we make technology choices, we need to keep our foundational documentation current.</p>
-
-<p>To update the project overview with our current technology stack and architectural direction, I ran the following prompt:</p>
-
-<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit this prompt #file:create-project-overview.prompt.md with these argument values:
-project_name: zeus.academia
-project_type: web app
-primary_language: C#, TypeScript
-key_technologies: Vue 3, Pinia, REST, GraphQL, Vite, Azure Static Web Apps, ASP.NET Core, MediatR, FluentValidation
-project_purpose: Academic Management System
-</code></pre></div></div>
-
-<p>This prompt generates or updates comprehensive project documentation that includes:</p>
-
-<ul>
-  <li><strong>Project identity and purpose</strong> with clear positioning as an academic management system</li>
-  <li><strong>Technology stack overview</strong> documenting our chosen frameworks and tools</li>
-  <li><strong>Architecture approach</strong> reflecting our CQRS implementation strategy</li>
-  <li><strong>Development workflow</strong> aligned with our AI-assisted methodology</li>
-  <li><strong>Integration patterns</strong> between frontend (Vue 3) and backend (ASP.NET Core) components</li>
-</ul>
-
-<p>Running this prompt ensures that anyone joining the project-whether human developers or AI agents-has an accurate, up-to-date understanding of what we’re building and how we’re building it. This foundational clarity becomes especially important as we implement more complex architectural patterns like CQRS.</p>
-
-<h2 id="project-overview-instructions"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/project-overview.instructions.md">Project Overview Instructions</a></h2>
-
-<p>The <code class="language-plaintext highlighter-rouge">project-overview.instructions.md</code> file serves as the foundational context document for the Zeus Academia project, providing AI assistants with essential project information needed to work effectively across the entire codebase. This instruction file is marked to apply globally (<code class="language-plaintext highlighter-rouge">applyTo: "**"</code>), meaning it’s automatically loaded as context whenever you interact with any file in the repository. It acts as a “project primer” that ensures AI assistants understand the project’s identity (Academic Management System), architecture (monorepo with Vue 3 frontend and ASP.NET Core backend), technology stack (C#, TypeScript, MediatR, Pinia, FluentValidation), and core constraints (OAuth 2.0 authentication, WCAG 2.1 AA accessibility, FERPA/GDPR compliance, 80% test coverage).</p>
-
-<p>The file is structured to provide quick, token-optimized reference information across several key dimensions:</p>
-
-<ul>
-  <li><strong>Architecture</strong>: Explains the monorepo structure, separation of frontend/backend, and key directories.</li>
-  <li><strong>Standards</strong>: Defines coding conventions (PascalCase for C#, camelCase for TypeScript), patterns (CQRS via MediatR, Repository pattern), and testing requirements (xUnit, Vitest, 80% coverage).</li>
-  <li><strong>Environment</strong>: Specifies deployment targets (Azure Static Web Apps, Azure App Service), runtime expectations (modern browsers, .NET 8+), and dependencies (Azure AD B2C, Azure SQL/Cosmos DB).</li>
-  <li>
-    <p><strong>Constraints</strong>: Sets non-negotiable requirements for security (HTTPS-only, RBAC), performance (API &lt;500ms p95, page load <code class="language-plaintext highlighter-rouge">&lt;3s</code>), accessibility (WCAG 2.1 AA), privacy (FERPA/GDPR), and scale (10k+ concurrent users).</p>
-  </li>
-  <li><strong>Critical Files</strong>: Points to other essential instruction files for detailed guidance on CQRS implementation, C# coding standards, AI workflows, and git processes.</li>
-</ul>
-
-<p>This overview file is referenced by all technology-specific instruction files (Vue 3, ASP.NET Core, MediatR, etc.) to maintain consistency and avoid duplication. It ensures that any AI-assisted code generation, documentation, or refactoring work aligns with the project’s technical standards, architectural decisions, and compliance requirements. The file itself was AI-generated (as indicated by the YAML front matter) and follows the repository’s AI provenance policy, including complete metadata about its creation, the prompt used, task durations, and links to the conversation log.</p>
-
-<h2 id="creating-technology-specific-instruction-files">Creating Technology-Specific Instruction Files</h2>
-
-<p>With our project overview updated to reflect the current technology stack, the next step is to create detailed instruction files for each technology we’ll be implementing. Rather than manually crafting these files, we can leverage AI to generate comprehensive, consistent instruction files tailored to our specific technology choices.</p>
-
-<p>To generate technology-specific instruction files for all the technologies documented in our project overview, I submitted this prompt:</p>
-
-<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>create a prompt file that creates technology-specific instruction files for the technologies specified in the #file:project-overview.instructions.md
-</code></pre></div></div>
-
-<p>This prompt creates a meta-prompt file that can generate individual instruction files for each technology in our stack, including:</p>
-
-<ul>
-  <li><strong>Frontend technologies</strong> - Vue 3, Pinia, Vite configuration and development patterns</li>
-  <li><strong>Backend frameworks</strong> - ASP.NET Core, MediatR, FluentValidation implementation standards</li>
-  <li><strong>API patterns</strong> - REST and GraphQL service design and implementation guidelines</li>
-  <li><strong>Deployment targets</strong> - Azure Static Web Apps configuration and CI/CD workflows</li>
-  <li><strong>Integration approaches</strong> - How these technologies work together within our CQRS architecture</li>
-</ul>
-
-<p>This systematic approach ensures that each technology instruction file maintains consistency with our overall architectural vision while providing the specific implementation guidance that AI agents need to generate quality code. The resulting instruction files will serve as the detailed technical foundation that bridges our high-level architecture decisions with actual code generation.</p>
-
-<hr />
-
-<h2 id="implementing-technology-specific-instructions">Implementing Technology-Specific Instructions</h2>
-
-<p>With the meta-prompt file created, we can now systematically generate instruction files for each technology in our project stack. Rather than creating all instruction files at once, the systematic approach involves submitting the technology instruction prompt for each technology individually, allowing for focused, detailed guidance tailored to each component.</p>
-
-<p>To generate comprehensive instruction files for each technology documented in our project overview, I submitted this prompt:</p>
-
-<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit the #file:create-technology-instructions.prompt.md for each of the technologies specified in the #file:project-overview.instructions.md file
-</code></pre></div></div>
-
-<p>This approach creates individual instruction files for each technology as described below.</p>
-
-<h3 id="frontend-technology-instructions"><strong>Frontend Technology Instructions</strong></h3>
-
-<ul>
-  <li><strong>Vue 3 implementation patterns</strong> including component composition, reactivity patterns, and life cycle management</li>
-  <li><strong>Pinia state management</strong> with store organization, state mutations, and persistence strategies</li>
-  <li><strong>Vite configuration</strong> for development workflows, build optimization, and asset handling</li>
-  <li><strong>Frontend integration patterns</strong> defining how these technologies work together cohesively</li>
-</ul>
-
-<h3 id="backend-technology-instructions"><strong>Backend Technology Instructions</strong></h3>
-
-<ul>
-  <li><strong>ASP.NET Core service patterns</strong> covering controller design, dependency injection, and middleware configuration</li>
-  <li><strong>MediatR implementation standards</strong> for command/query handling, pipeline behaviors, and cross-cutting concerns</li>
-  <li><strong>FluentValidation integration</strong> with validation rules, error handling, and localization support</li>
-  <li><strong>API design guidelines</strong> for both REST and GraphQL implementations</li>
-</ul>
-
-<h3 id="infrastructure-integration-instructions"><strong>Infrastructure Integration Instructions</strong></h3>
-
-<ul>
-  <li><strong>Azure Static Web Apps deployment</strong> including CI/CD pipeline configuration and environment management</li>
-  <li><strong>Cross-application communication</strong> patterns between frontend and backend services</li>
-  <li><strong>Authentication and authorization</strong> strategies that work across the technology stack</li>
-  <li><strong>Performance optimization</strong> techniques specific to each technology layer</li>
-</ul>
-
-<h3 id="quality-assurance-instructions"><strong>Quality Assurance Instructions</strong></h3>
-
-<ul>
-  <li><strong>Testing strategies</strong> tailored to each technology (Jest for Vue 3, xUnit for ASP.NET Core)</li>
-  <li><strong>Code quality standards</strong> including linting rules, formatting conventions, and architectural compliance</li>
-  <li><strong>Integration testing patterns</strong> that validate cross-technology communication</li>
-  <li><strong>Documentation requirements</strong> for API endpoints, component interfaces, and deployment procedures</li>
-</ul>
-
-<p>This systematic generation process ensures that each technology instruction file maintains consistency with our overall architectural vision while providing the specific, actionable guidance that AI agents need to generate high-quality, pattern-compliant code. The resulting instruction files serve as the comprehensive technical foundation that connects our architectural decisions to actual implementation.</p>
-
-<h2 id="executing-the-technology-instructions-generation">Executing the Technology Instructions Generation</h2>
-
-<p>With the meta-prompt file in place, the next step involves actually generating the individual instruction files for each technology in our stack. This process transforms our high-level technology choices into concrete, actionable guidance that AI agents can follow consistently.</p>
-
-<p>To execute the technology instruction generation process, I submitted this specific prompt:</p>
-
-<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>submit the #file:create-technology-instructions.prompt.md for each of the technologies specified in the #file:project-overview.instructions.md file
-</code></pre></div></div>
-
-<p>This prompt directs the AI to:</p>
-
-<ol>
-  <li><strong>Read the project overview file</strong> to identify all technologies in the current stack</li>
-  <li><strong>Apply the technology instruction template</strong> to each identified technology</li>
-  <li><strong>Generate individual instruction files</strong> with technology-specific implementation guidelines</li>
-  <li><strong>Ensure consistency</strong> across all generated instruction files while maintaining technology-specific focus</li>
-</ol>
-
-<p>The execution results in a comprehensive set of instruction files, each tailored to a specific technology but aligned with the overall project architecture. For example:</p>
-
-<table>
-  <thead>
-    <tr>
-      <th>File</th>
-      <th>Purpose</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">aspnetcore-implementation.instructions.md</code></td>
-      <td>ASP.NET Core coding standards and patterns for backend development</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">csharp-implementation.instructions.md</code></td>
-      <td>Modern C# coding standards and patterns for backend development</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">fluentvalidation-implementation.instructions.md</code></td>
-      <td>Validation patterns and best practices with FluentValidation</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">mediatr-implementation.instructions.md</code></td>
-      <td>Command/query handling and pipeline behaviors with MediatR</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">pinia-implementation.instructions.md</code></td>
-      <td>State management patterns and best practices for Pinia</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">typescript-frontend-implementation.instructions.md</code></td>
-      <td>TypeScript coding standards and patterns for frontend development</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">vitest-implementation.instructions.md</code></td>
-      <td>Unit testing patterns and best practices with Vitest</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">vue3-implementation.instructions.md</code></td>
-      <td>Component patterns, composition API usage, and Vue 3 best practices</td>
-    </tr>
-    <tr>
-      <td><code class="language-plaintext highlighter-rouge">xunit-implementation.instructions.md</code></td>
-      <td>Unit testing patterns and best practices with xUnit</td>
-    </tr>
-  </tbody>
-</table>
-
-<p>Each generated instruction file contains specific implementation rules, code templates, anti-pattern prevention, and integration guidance that ensures AI agents produce consistent, high-quality code aligned with our architectural Vision.</p>
-
-<h3 id="aspnetcore-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/aspnetcore-implementation.instructions.md">aspnetcore-implementation.instructions.md</a></h3>
-
-<p>The ASP.NET Core Implementation standards instruction file establishes comprehensive guidelines for building the backend API layer of the Zeus Academia Academic Management System using ASP.NET Core 8.0+. It mandates a clean architecture approach with minimal APIs for simple endpoints and MVC controllers for complex logic, while enforcing async/await patterns, constructor-based dependency injection, and nullable reference types throughout.</p>
-
-<p>The file provides detailed code examples for minimal API endpoints, controller implementations, Program.cs configuration, exception handling middleware, and dependency injection setup-all integrated with MediatR for CQRS patterns and FluentValidation for request validation. It includes a validation checklist covering async operations, HTTP status codes, logging, cancellation tokens, authorization, and health checks, while explicitly calling out anti-patterns like synchronous I/O, Task.Result/Task.Wait(), service locator patterns, business logic in controllers, and suppressing nullable warnings.</p>
-
-<p>The standards ensure that all backend code follows consistent patterns for Azure AD B2C authentication, Entity Framework Core data access, proper error handling with ProblemDetails responses, and comprehensive OpenAPI documentation for all endpoints.</p>
-
-<p>At this point, the AI has:</p>
-
-<ul>
-  <li>C# Implementation standards instruction file</li>
-  <li>FluentValidation Implementation standards instruction file</li>
-  <li>MediatR CQRS Implementation standards instruction file</li>
-  <li>Pinia State Management standards instruction file</li>
-  <li>TypeScript Frontend Implementation standards instruction file</li>
-  <li>Vitest Testing standards instruction file</li>
-  <li>Vue 3 Implementation standards instruction file</li>
-  <li>xUnit Testing standards instruction file</li>
-</ul>
-
-<p>Details are described below.</p>
-
-<h3 id="csharp-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/csharp-implementation.instructions.md">csharp-implementation.instructions.md</a></h3>
-
-<p>The C# Implementation standards instruction file establishes comprehensive modern C# coding guidelines for the Zeus Academia project, mandating .NET 8+ with nullable reference types enabled, file-scoped namespaces, and strict adherence to SOLID principles and Clean Architecture patterns.</p>
-
-<p>It provides detailed naming conventions using PascalCase for public members, camelCase for private fields, and Async suffixes for asynchronous methods, while enforcing one-type-per-file organization with constructors, properties, and methods in a specific order matching namespace-to-folder structure. The file extensively documents type selection criteria favoring record types for immutable DTOs and value objects with structural equality, class types for mutable entities with identity equality, and modern C# 11+ features including required members, raw string literals, list patterns, and expression-bodied members for concise single-statement implementations.</p>
-
-<p>It mandates async/await patterns for all I/O operations with proper CancellationToken propagation while strictly prohibiting blocking calls like <code class="language-plaintext highlighter-rouge">.Result</code> or <code class="language-plaintext highlighter-rouge">.Wait()</code>, requires constructor-based dependency injection over service locator patterns, enforces specific exception types over generic <code class="language-plaintext highlighter-rouge">Exception</code>, and provides LINQ optimization guidelines preferring method syntax, <code class="language-plaintext highlighter-rouge">Any()</code> over <code class="language-plaintext highlighter-rouge">Count() &gt; 0</code>, and avoiding unnecessary materialization with <code class="language-plaintext highlighter-rouge">.ToList()</code>.</p>
-
-<p>The standards include comprehensive XML documentation requirements for public APIs, a detailed anti-patterns table highlighting common mistakes like primitive obsession and mutable static state, and a validation checklist ensuring compiler warnings are resolved, nullable reference types properly handled, and all code follows consistent patterns-serving as the foundational C# guidance that specialized instruction files like CQRS and MediatR implementations build upon.</p>
-
-<h3 id="fluentvalidation-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/fluentvalidation-implementation.instructions.md">fluentvalidation-implementation.instructions.md</a></h3>
-
-<p>The FluentValidation Implementation standards instruction file establishes comprehensive validation patterns for the Zeus Academia backend, mandating one validator per MediatR command or query with FluentValidation 11.0+ to enforce declarative, fail-fast request validation in the CQRS pipeline.</p>
-
-<p>It provides detailed code examples for basic command validators with chained validation rules (<code class="language-plaintext highlighter-rouge">NotEmpty</code>, <code class="language-plaintext highlighter-rouge">MaximumLength</code>, <code class="language-plaintext highlighter-rouge">Matches</code>), conditional validation using <code class="language-plaintext highlighter-rouge">When()</code> for context-specific rules, async validators with <code class="language-plaintext highlighter-rouge">MustAsync</code> for database uniqueness checks and existence verification, nested object validation using <code class="language-plaintext highlighter-rouge">SetValidator()</code> for complex types, and collection validation with <code class="language-plaintext highlighter-rouge">RuleForEach()</code> for batch operations.</p>
-
-<p>The file demonstrates custom error message formatting with property names and values, error code assignment for API responses, reusable validation rule extensions for common patterns like GUID validation and alphanumeric checks, and performance optimization techniques including compiled regex caching and strategic ordering of cheap-before-expensive validations. It explicitly prohibits anti-patterns like validation logic in handlers, synchronous database checks blocking the pipeline, mixing business rules with input validation, throwing custom exceptions from validators, and generic unhelpful error messages-instead requiring stateless validators injected via DI, async operations with proper cancellation token support, separation of validation (input correctness) from business rules (domain logic), and specific actionable error messages that guide users toward correct input, all integrated automatically through the MediatR ValidationBehavior pipeline that collects all validation failures before executing handlers.</p>
-
-<h3 id="mediatr-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/mediatr-implementation.instructions.md">mediatr-implementation.instructions.md</a></h3>
-
-<p>The MediatR CQRS Implementation standards instruction file establishes comprehensive patterns for implementing the Command Query Responsibility Segregation (CQRS) pattern in the Zeus Academia backend using MediatR 12.0+. It enforces strict separation between commands (write operations) and queries (read operations) through immutable record types, with one handler per request following single responsibility principles.</p>
-
-<p>The file provides detailed code examples for command patterns (<code class="language-plaintext highlighter-rouge">create</code>, <code class="language-plaintext highlighter-rouge">update</code>, <code class="language-plaintext highlighter-rouge">delete</code>), query patterns (<code class="language-plaintext highlighter-rouge">single entity</code>, <code class="language-plaintext highlighter-rouge">paginated lists with filtering</code>), <code class="language-plaintext highlighter-rouge">void</code> commands returning Unit, and pipeline behaviors for cross-cutting concerns like FluentValidation integration and structured logging with performance metrics.</p>
-
-<p>It includes dependency injection setup that automatically registers all handlers and validators from the application assembly, establishes clear naming conventions (e.g., <code class="language-plaintext highlighter-rouge">Create&lt;Entity&gt;Command</code>, <code class="language-plaintext highlighter-rouge">Get&lt;Entity&gt;Query</code>, <code class="language-plaintext highlighter-rouge">&lt;Command&gt;Handler</code>), and demonstrates integration with repositories, unit of work transactions, and domain entities.</p>
-
-<p>The standards explicitly prohibit anti-patterns like mutable commands/queries, business logic in pipeline behaviors, queries that modify state, returning domain entities directly to APIs, and validation logic embedded in handlers-instead mandating the use of FluentValidation validators in the pipeline, repository abstractions for data access, DTO projections for API responses, and proper cancellation token propagation throughout async operations to ensure scalable, maintainable, and testable CQRS implementations.</p>
-
-<h3 id="pinia-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/pinia-implementation.instructions.md">pinia-implementation.instructions.md</a></h3>
-
-<p>The Pinia State Management standards instruction file establishes comprehensive guidelines for implementing global state management in the Zeus Academia Vue 3 frontend using Pinia 2.1+ with TypeScript, mandating setup stores (composition API style) exclusively while avoiding the options API altogether. It provides extensive code examples for standard CRUD store structure with reactive state using <code class="language-plaintext highlighter-rouge">ref()</code>, computed getters for derived values, async actions with loading/error states, and the <code class="language-plaintext highlighter-rouge">$reset()</code> function for cleanup, along with patterns for store composition to combine multiple stores for related functionality, manual state persistence for sensitive data like auth tokens, and optimistic updates with rollback for improved perceived performance.</p>
-
-<p>The file documents integration patterns including component usage with <code class="language-plaintext highlighter-rouge">useXxxStore()</code>, router guard integration for auth checks, and test patterns using <code class="language-plaintext highlighter-rouge">setActivePinia()</code> with Vitest for isolated store testing with mocked API calls. It establishes strict naming conventions (<code class="language-plaintext highlighter-rouge">use&lt;Feature&gt;Store.ts</code>), file organization under <code class="language-plaintext highlighter-rouge">src/frontend/stores/</code>, and type safety requirements ensuring all state, getters, and actions have explicit TypeScript types, while explicitly prohibiting anti-patterns like options API stores, direct state mutations from components, storing derived values instead of using computed getters, mixing unrelated concerns in one store, async logic in getters, persisting loading states, and creating store instances outside component setup-instead requiring focused domain-specific stores, action-based state modifications, selective data persistence, and proper reactive composition to ensure maintainable, performant, and type-safe global state management that leverages Vue 3’s reactivity system and Pinia’s modern composition-based architecture.</p>
-
-<h3 id="typescript-frontend-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/typescript-frontend-implementation.instructions.md">typescript-frontend-implementation.instructions.md</a></h3>
-
-<p>The TypeScript Frontend Implementation standards instruction file establishes comprehensive type-safety guidelines for the Zeus Academia Vue 3 SPA frontend, mandating TypeScript 5.3+ with strict mode enabled and zero tolerance for implicit any types.</p>
-
-<p>It provides detailed patterns for domain model interfaces, API request/response types, type guards for runtime validation, discriminated unions for type-safe error handling, and utility types for common transformations like <code class="language-plaintext highlighter-rouge">DeepPartial</code> and <code class="language-plaintext highlighter-rouge">RequireAtLeastOne</code>. The file includes extensive code examples for Vue 3 integration-specifically typed component props using <code class="language-plaintext highlighter-rouge">defineProps&lt;T&gt;()</code>, composable return types, and Pinia store interfaces-while also covering <code class="language-plaintext highlighter-rouge">TSConfig</code> settings that enforce strict linting rules including <code class="language-plaintext highlighter-rouge">noUnusedLocals</code>, <code class="language-plaintext highlighter-rouge">noUnusedParameters</code>, and <code class="language-plaintext highlighter-rouge">noImplicitReturns</code>.</p>
-
-<p>It explicitly calls out anti-patterns like using any, unchecked type assertions with as, excessive optional chaining, numeric enums, and <code class="language-plaintext highlighter-rouge">@ts-ignore</code> comments, instead promoting type guards, readonly modifiers, string enums or union types, and proper null handling through type narrowing to ensure the frontend codebase maintains complete type safety and leverages TypeScript’s full compile-time guarantees.</p>
-
-<h3 id="vitest-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/vitest-implementation.instructions.md">vitest-implementation.instructions.md</a></h3>
-
-<p>The Vitest Testing standards instruction file establishes comprehensive testing guidelines for the Zeus Academia Vue 3 frontend, mandating Vitest 1.2+ with 80%+ code coverage through clear Arrange-Act-Assert patterns, descriptive test naming that explains behavior rather than implementation, and fast execution times measured in milliseconds for unit tests.</p>
-
-<p>It provides extensive code examples for unit testing composables with <code class="language-plaintext highlighter-rouge">vi.mock</code> and store mocking, component testing using <code class="language-plaintext highlighter-rouge">@testing-library/vue</code> with proper user-facing queries and event simulation, Pinia store testing with <code class="language-plaintext highlighter-rouge">setActivePinia</code> and isolated state, API mocking with axios interception, async component testing with <code class="language-plaintext highlighter-rouge">waitFor</code> patterns, and comprehensive setup configurations including <code class="language-plaintext highlighter-rouge">vitest.config.ts</code> with <code class="language-plaintext highlighter-rouge">jsdom</code> environment and <code class="language-plaintext highlighter-rouge">@testing-library/jest-dom</code> matchers.</p>
-
-<p>The file documents all standard assertion patterns from basic equality checks through Testing Library’s accessibility-focused matchers like <code class="language-plaintext highlighter-rouge">toBeInTheDocument()</code> and <code class="language-plaintext highlighter-rouge">toHaveTextContent()</code>, while establishing strict validation requirements including mock cleanup with <code class="language-plaintext highlighter-rouge">beforeEach(() =&gt; vi.clearAllMocks())</code>, async/await over <code class="language-plaintext highlighter-rouge">setTimeout</code> delays, and proper test isolation. It explicitly prohibits anti-patterns including testing implementation details instead of user behavior, shallow rendering without justification, hardcoded test data duplication, generic uninformative test names, and multiple unrelated assertions per test-instead requiring focused behavioral tests, full component renders with Testing Library, test data factories for reusable fixtures, descriptive test names that serve as documentation, and single-concern tests that validate one logical behavior to ensure maintainable, reliable test suites that validate frontend functionality through user-centric testing patterns aligned with Testing Library philosophy.</p>
-
-<h3 id="vue3-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/vue3-implementation.instructions.md">vue3-implementation.instructions.md</a></h3>
-
-<p>The Vue 3 Implementation standards instruction file establishes comprehensive guidelines for building the Zeus Academia frontend SPA using Vue 3.4+ with TypeScript, mandating exclusive use of the Composition API with <code class="language-plaintext highlighter-rouge">&lt;script setup&gt;</code> syntax while completely avoiding the Options API. It provides extensive code examples for Single File Component (SFC) structure with typed props using <code class="language-plaintext highlighter-rouge">defineProps&lt;T&gt;()</code>, emits declaration with <code class="language-plaintext highlighter-rouge">defineEmits&lt;{}&gt;()</code>, composable patterns prefixed with use that encapsulate reusable logic with proper TypeScript return types, and template refs with explicit type annotations for DOM element and component instance access.</p>
-
-<p>The file documents integration patterns with Pinia stores via <code class="language-plaintext highlighter-rouge">useXxxStore()</code> composables, Vue Router navigation hooks, and performance optimization techniques including lazy-loaded routes with <code class="language-plaintext highlighter-rouge">() =&gt; import()</code>, <code class="language-plaintext highlighter-rouge">v-once</code> for static content, <code class="language-plaintext highlighter-rouge">v-memo</code> for expensive list rendering, and computed properties over methods for derived reactive state. It establishes strict lifecycle hook usage patterns with cleanup requirements in <code class="language-plaintext highlighter-rouge">onUnmounted</code> for subscriptions and event listeners, validation checklists ensuring all components use scoped styles and handle async operations with loading/error states, and explicitly prohibits anti-patterns like untyped props, prop mutations, global state in composables, missing :key attributes in <code class="language-plaintext highlighter-rouge">v-for</code> loops, and inline event handler creation that causes unnecessary <code class="language-plaintext highlighter-rouge">re-renders-all</code> while maintaining strict TypeScript typing throughout to ensure type-safe, performant, and maintainable Vue 3 components that leverage reactivity primitives (<code class="language-plaintext highlighter-rouge">ref</code>, <code class="language-plaintext highlighter-rouge">reactive</code>, <code class="language-plaintext highlighter-rouge">computed</code>) and lifecycle hooks correctly for optimal rendering performance and developer experience.</p>
-
-<h3 id="xunit-implementationinstructionsmd"><a href="https://github.com/JohnMichaelMiller/zeus.academia.3b/blob/main/.github/instructions/xunit-implementation.instructions.md">xunit-implementation.instructions.md</a></h3>
-
-<p>The xUnit Testing standards instruction file establishes comprehensive testing guidelines for the Zeus Academia backend, mandating xUnit 2.6+ with a target of 80%+ code coverage through clear Arrange-Act-Assert test structure, descriptive naming conventions that explain the scenario and expected result, and one logical assertion per test for focused validation. It provides extensive code examples for unit tests using <code class="language-plaintext highlighter-rouge">NSubstitute</code> for mocking dependencies, theory tests with <code class="language-plaintext highlighter-rouge">InlineData</code> and <code class="language-plaintext highlighter-rouge">MemberData</code> for parameterized testing, test fixtures with <code class="language-plaintext highlighter-rouge">IClassFixture</code> for shared setup across test classes, integration tests using <code class="language-plaintext highlighter-rouge">WebApplicationFactory</code> to test actual HTTP endpoints, and repository tests with in-memory Entity Framework databases for data access validation.</p>
-
-<p>The file demonstrates FluentAssertions usage for readable, expressive assertions covering objects, collections, strings, exceptions, and async operations, while establishing strict naming patterns like <code class="language-plaintext highlighter-rouge">MethodName_Scenario_ExpectedResult</code> (e.g., <code class="language-plaintext highlighter-rouge">Handle_WithValidCommand_CreatesStudent</code>). It explicitly prohibits anti-patterns including multiple unrelated assertions in one test, implementation detail testing instead of behavior validation, test interdependencies, hardcoded test data duplication, async void test methods, and production database usage in tests-instead requiring isolated independent tests with test data builders, async Task signatures for async operations, specific FluentAssertions over generic <code class="language-plaintext highlighter-rouge">Assert.True</code>, and in-memory databases or test containers to ensure fast (&lt;100ms unit, &lt;1s integration), reliable, and maintainable test suites that validate behavior rather than implementation while maintaining clear separation between unit tests (<code class="language-plaintext highlighter-rouge">Zeus.Academia.UnitTests</code>), integration tests (<code class="language-plaintext highlighter-rouge">Zeus.Academia.IntegrationTests</code>), and API tests (<code class="language-plaintext highlighter-rouge">Zeus.Academia.Api.Tests</code>).</p>
-
-<h2 id="checking-the-context">Checking the Context</h2>
-
-<p>Before moving on, it’s a good idea to review the .github governance (prompts, instructions, etc.) to ensure there aren’t conflicting governance rules that could confuse Copilot. Conflicts could arise from overlapping instructions, contradictory guidelines, or inconsistent priorities, defined in the instruction files. In <a href="https://blog.pdata.com/AIAGSD2/">Part 2</a> I introduced the <code class="language-plaintext highlighter-rouge">check-context.prompt.md</code> file that examines the current context and reports any anomalies that should be addressed.</p>
-
-<p>The prompt checks for conflicting instructions, factual inconsistencies, logical contradictions, scope/priority conflicts, technical incompatibilities, communication gaps, and duplication/redundancy.</p>
-
-<p>This is a prompt that should be submitted any time the .github governance changes. Copilot didn’t find any issues to address, so we are good to proceed.</p>
-
-<h2 id="summary">Summary</h2>
-
-<p>This post shifted focus from architecture-level instructions to technology-level instructions that guide AI agents during code generation. We updated the project overview to document our current technology stack (Vue 3, Pinia, ASP.NET Core, MediatR, FluentValidation, etc.), then systematically generated comprehensive instruction files for each technology.</p>
-
-<p>These nine technology-specific instruction files establish the standards and practices that ensure consistency across the solution:</p>
-
-<ul>
-  <li><strong>Backend</strong>: ASP.NET Core patterns, modern C# coding standards, MediatR CQRS implementation, FluentValidation rules, and xUnit testing practices</li>
-  <li><strong>Frontend</strong>: Vue 3 Composition API conventions, TypeScript type-safety requirements, Pinia state management patterns, and Vitest testing standards</li>
-</ul>
-
-<p>Each instruction file provides code examples, naming conventions, anti-patterns to avoid, and validation checklists that AI agents use to generate high-quality, architecturally-aligned code. These “rails” keep AI-generated code consistent with the project’s technical vision while maintaining clarity for both human and AI developers working on the project.</p>
-
-<h2 id="whats-next">What’s Next?</h2>
-
-<p>Now that we’ve set the standards for the technical implementation, we’re almost ready to begin the implementation. But first we need an implementation plan which defines the tasks, their dependencies, and the order in which they should be executed to build the solution. It serves as a roadmap for the development process, ensuring that all necessary steps are taken in the correct sequence to achieve the desired outcome.</p>
-
-<p>In Part 6, I’ll introduce the vertical slice implementation pattern which breaks down the project into small, end-to-end slices that can be developed and tested independently. I’ll also introduce an implementation plan prompt and show how to use AI to generate a detailed implementation plan that breaks down the project into manageable tasks while respecting the architectural constraints we’ve established. We’ll finish this phase by creating implementation prompts that guide AI agents through the actual coding work, ensuring that all generated code adheres to our technology-specific instruction files and architectural vision.</p>
-
-<p>If you’d like to explore the files or follow along with your own implementation, everything is available in the <a href="https://github.com/JohnMichaelMiller/zeus.academia.3b">Academia GitHub</a> repository. Fork it, experiment, and adapt it to your own workflow.</p>
-
-<hr />
-
-<h2 id="feedback-loop">Feedback Loop</h2>
-
-<p>Feedback is always welcome. Send your thoughts to <strong>AIPractitioner@pdata.com</strong>.</p>
-
-<hr />
-
-<h2 id="disclaimer">Disclaimer</h2>
-
-<p>AI contributed to the writing of this post, but humans reviewed it, refined it, enhanced it, and gave it soul.</p>
-
-<p>Prompts:</p>
-
-<ul>
-  <li>Rewrite this blog post focusing on technology instruction files</li>
-  <li>After the section “## Why Architecture Instruction Files Matter” add a section describing running the following prompt to update the project overview:
-submit this prompt #file:create-project-overview.prompt.md with these argument values:
-project_name: zeus.academia
-project_type: web app
-primary_language: C#, TypeScript
-key_technologies: Vue 3, Pinia, REST, GraphQL, Vite, Azure Static Web Apps, ASP.NET Core, MediatR, FluentValidation
-project_purpose: Academic Management System</li>
-  <li>After the “## Updating the Project Overview” section add a section describing the submission of this prompt: create a prompt file that creates technology specific instruction files for the technologies specified in the #file:project-overview.instructions.md</li>
-  <li>drop the CQRS example and replace it with as section describing this prompt: submit the #file:create-technology-instructions.prompt.md for each of the technologies specified in the #file:project-overview.instructions.md file</li>
-  <li>add a section describing the submission of this prompt: submit the #file:create-technology-instructions.prompt.md for each of the technologies specified in the #file:project-overview.instructions.md file</li>
-  <li>write a paragraph describing these instructions #file:aspnetcore-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:mediatr-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:xunit-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:vue3-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:csharp-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:typescript-frontend-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:fluentvalidation-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:vitest-implementation.instructions.md</li>
-  <li>write a paragraph describing these instructions #file:pinia-implementation.instructions.md</li>
-</ul>]]></content><author><name>John Michael Miller</name></author><category term="ai-assisted-development" /><category term="software-engineering" /><category term="architecture" /><category term="cqrs" /><summary type="html"><![CDATA[In this post, I’ll shift from architecture-level instructions to technology-level instructions. This is where I’ll define the standards and practices that guide AI agents as they generate code-ensuring consistency, correctness, and architectural integrity across the entire solution.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/2026-02-24/AIAGSD5_Header_Large.jpg" /><media:content medium="image" url="https://blog.pdata.com/assets/images/2026-02-24/AIAGSD5_Header_Large.jpg" xmlns:media="http://search.yahoo.com/mrss/" /></entry></feed>
+</ul>]]></content><author><name>John Michael Miller</name></author><category term="AIAGSD" /><category term="vertical-slice" /><category term="agents" /><category term="planning" /><category term="meta-prompts" /><category term="workflow-modeling" /><category term="implementation-planning" /><summary type="html"><![CDATA[Tracing the evolution of AI Practitioner Resources: from static HTML to AI-first platform with automated workflows and autonomous issue management.]]></summary><media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://blog.pdata.com/assets/images/2026-04-14/AIPR1_Header_Large.png" /><media:content medium="image" url="https://blog.pdata.com/assets/images/2026-04-14/AIPR1_Header_Large.png" xmlns:media="http://search.yahoo.com/mrss/" /></entry></feed>

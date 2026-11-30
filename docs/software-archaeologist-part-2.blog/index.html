@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase | AI Practitioner</title>
+<meta name="generator" content="Jekyll v4.4.1" />
+<meta property="og:title" content="Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase" />
+<meta name="author" content="John Michael Miller" />
+<meta property="og:locale" content="en" />
+<meta name="description" content="Use the Software Archaeologist agent, skills, and repository instructions to trace unfamiliar behavior, verify the cause, and make a focused change." />
+<meta property="og:description" content="Use the Software Archaeologist agent, skills, and repository instructions to trace unfamiliar behavior, verify the cause, and make a focused change." />
+<link rel="canonical" href="https://blog.pdata.com/software-archaeologist-part-2.blog/" />
+<meta property="og:url" content="https://blog.pdata.com/software-archaeologist-part-2.blog/" />
+<meta property="og:site_name" content="AI Practitioner" />
+<meta property="og:image" content="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-11-29T00:00:00-08:00" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="twitter:image" content="https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png" />
+<meta property="twitter:title" content="Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"John Michael Miller"},"dateModified":"2026-11-29T00:00:00-08:00","datePublished":"2026-11-29T00:00:00-08:00","description":"Use the Software Archaeologist agent, skills, and repository instructions to trace unfamiliar behavior, verify the cause, and make a focused change.","headline":"Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase","image":"https://blog.pdata.com/assets/images/SA-001/software-archeologist-closeup.png","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.pdata.com/software-archaeologist-part-2.blog/"},"url":"https://blog.pdata.com/software-archaeologist-part-2.blog/"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/assets/main.css"><link type="application/atom+xml" rel="alternate" href="https://blog.pdata.com/feed.xml" title="AI Practitioner" /></head>
+<body><header class="site-header" role="banner">
+
+  <div class="wrapper"><a class="site-title" rel="author" href="/">AI Practitioner</a><nav class="site-nav">
+        <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+        <label for="nav-trigger">
+          <span class="menu-icon">
+            <svg viewBox="0 0 18 15" width="18px" height="15px">
+              <path d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.032C17.335,0,18,0.665,18,1.484L18,1.484z M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.032C17.335,6.031,18,6.696,18,7.516L18,7.516z M18,13.516C18,14.335,17.335,15,16.516,15H1.484 C0.665,15,0,14.335,0,13.516l0,0c0-0.82,0.665-1.483,1.484-1.483h15.032C17.335,12.031,18,12.695,18,13.516L18,13.516z"/>
+            </svg>
+          </span>
+        </label>
+
+        <div class="trigger"><a class="page-link" href="/about/">About</a><a class="page-link" href="/">Home</a></div>
+      </nav></div>
+</header>
+<main class="page-content" aria-label="Content">
+      <div class="wrapper">
+        <article
+  class="post h-entry"
+  itemscope
+  itemtype="http://schema.org/BlogPosting"
+>
+  <header class="post-header">
+    <h1 class="post-title p-name" itemprop="name headline">
+      Software Archaeology with AI, Part 2: Make a Safe Change in an Unfamiliar Codebase
+    </h1>
+    <p class="post-meta">
+      <time
+        class="dt-published"
+        datetime="2026-11-29T00:00:00-08:00"
+        itemprop="datePublished"
+      >
+        November 29, 2026
+      </time></p>
+  </header>
+
+  <div class="post-content e-content" itemprop="articleBody"><p>You’ve been asked to improve a codebase you’ve never opened. You don’t need an architecture tour before you can help. Start with one behavior a user can observe, follow it to the code that controls it, and verify a change small enough to explain in a pull request.</p>
+
+<p>I’ll work through a playlist-reporting problem in <a href="https://github.com/jMM-at-CODEGroup/MusicBot">MusicBot</a>, a bot that plays music in Telegram groups. You can follow along without running the bot or knowing Python. To use the method on your own repository, substitute a behavior you can describe from a ticket, a screenshot, or a failing check. <a href="https://blog.pdata.com/software-archaeologist.blog/">Part 1</a> explains how the tool repository is set up; the commands you need for this article are below.</p>
+
+<!--more-->
+
+<figure>
+  <img src="/assets/images/SA-001/software-archeologist-closeup.png" alt="A Software Archaeologist host repository with a target codebase mounted as a submodule" />
+  <figcaption>The Software Archaeologist keeps investigation tooling separate while building an evidence trail about a target codebase.</figcaption>
+</figure>
+
+<h2 id="1-describe-the-behavior-before-searching-for-code">1. Describe the Behavior Before Searching for Code</h2>
+
+<p>Software archaeology is the work of establishing how existing software behaves before changing it. The first boundary is what the user did, not a list of files. If the assignment is just “improve this codebase,” ask the person who requested the work for one outcome to improve and one behavior to preserve.</p>
+
+<p>Write a short issue with the action, starting state, actual or suspected result, and expected result. The MusicBot example starts here:</p>
+
+<blockquote>
+  <p>In a Telegram group where the bot is already playing, send <code class="language-plaintext highlighter-rouge">/play</code> with a playlist link and select a playback button. The summary appears to report more tracks than this request added. It should report only the tracks newly added to the queue, the list of tracks the bot will play.</p>
+</blockquote>
+
+<p><strong>Boundary:</strong> Start at that command and follow the playlist selection to the summary and the queue update behind it. Other playback commands, providers, and queue design are out of scope unless evidence shows they affect the result. <strong>Stop when:</strong> You can identify where the count comes from, show a case where current and expected results differ, and name a nearby case that must stay unchanged.</p>
+
+<p>For another repository, replace the command with a button label, error message, API route, or other term a user or caller can see. Keep any unverified report labeled as a hypothesis.</p>
+
+<h2 id="2-open-the-target-and-check-which-guidance-applies">2. Open the Target and Check Which Guidance Applies</h2>
+
+<p>The <a href="https://github.com/j0hnnymiller/software-archaeologist">Software Archaeologist host repository</a> holds the investigation tools. The <strong>target</strong> is the code you want to understand, checked out at <code class="language-plaintext highlighter-rouge">target/</code> as a Git submodule. You’ll need Git, PowerShell 7 (<code class="language-plaintext highlighter-rouge">pwsh</code>) for the setup below, and GitHub Copilot in VS Code or the Copilot CLI. You don’t need the target’s runtime or service credentials for discovery.</p>
+
+<p>Work in a fresh host clone. Substitute an authorized repository URL for the MusicBot URL to investigate your own code. Preview the replacement first; the second script invocation stages the new submodule in the host but does not commit or push.</p>
+
+<div class="language-powershell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">git</span><span class="w"> </span><span class="nx">clone</span><span class="w"> </span><span class="nt">--no-recurse-submodules</span><span class="w"> </span><span class="nx">https://github.com/j0hnnymiller/software-archaeologist.git</span><span class="w">
+</span><span class="n">cd</span><span class="w"> </span><span class="nx">software-archaeologist</span><span class="w">
+</span><span class="n">pwsh</span><span class="w"> </span><span class="nt">-NoProfile</span><span class="w"> </span><span class="nt">-File</span><span class="w"> </span><span class="o">.</span><span class="nf">github</span><span class="nx">\scripts\replace-target.ps1</span><span class="w"> </span><span class="nt">-Url</span><span class="w"> </span><span class="nx">https://github.com/jMM-at-CODEGroup/MusicBot.git</span><span class="w"> </span><span class="nt">-WhatIf</span><span class="w">
+</span><span class="n">pwsh</span><span class="w"> </span><span class="nt">-NoProfile</span><span class="w"> </span><span class="nt">-File</span><span class="w"> </span><span class="o">.</span><span class="nf">github</span><span class="nx">\scripts\replace-target.ps1</span><span class="w"> </span><span class="nt">-Url</span><span class="w"> </span><span class="nx">https://github.com/jMM-at-CODEGroup/MusicBot.git</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">rev-parse</span><span class="w"> </span><span class="nt">--show-toplevel</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">rev-parse</span><span class="w"> </span><span class="nx">HEAD</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nt">-C</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="nt">--short</span><span class="w">
+</span></code></pre></div></div>
+
+<p>Confirm that the reported root ends in <code class="language-plaintext highlighter-rouge">target</code> and that the target status is clean. Record the full commit hash with every finding. The source links below use MusicBot commit <a href="https://github.com/jMM-at-CODEGroup/MusicBot/commit/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf"><code class="language-plaintext highlighter-rouge">8bb0a2c</code></a>; to follow the exact example if the default branch has moved, run <code class="language-plaintext highlighter-rouge">git -C target switch --detach 8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf</code> in the fresh host clone, then recheck the revision and status.</p>
+
+<p>Open the <strong>host root</strong>, not <code class="language-plaintext highlighter-rouge">target/</code>, in VS Code and select <code class="language-plaintext highlighter-rouge">software-archeologist</code> in the Copilot Chat agent picker. Or run <code class="language-plaintext highlighter-rouge">copilot --agent software-archeologist</code> from the host root. Use the spelling shown here. If the client reports malformed agent front matter, check that the first line of the <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md">agent file</a> is exactly <code class="language-plaintext highlighter-rouge">---</code>. I encountered a stray character before that delimiter on the public host revision I tried. Correct it in your disposable host copy and restart the chat, or attach the reviewed agent file to a read-only chat and ask it to follow the file’s procedure. Don’t change the target to fix host tooling.</p>
+
+<p>Check three kinds of guidance before asking the assistant to search:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>What to check</th>
+      <th>How it helps</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md">Custom agent</a></td>
+      <td>Coordinates the investigation, cites sources, and stops before editing. The <code class="language-plaintext highlighter-rouge">@</code> commands below are text you send to this agent, not global Copilot commands.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/j0hnnymiller/software-archaeologist/tree/main/.github/skills">Skills</a></td>
+      <td>Supply procedures for particular questions. Use <code class="language-plaintext highlighter-rouge">analyze-test-gaps</code> to find evidence of test coverage and identify a focused check. Use <code class="language-plaintext highlighter-rouge">inventory-technology-stack</code> only if you can’t identify the runtime or relevant dependencies from the manifests.</td>
+    </tr>
+    <tr>
+      <td>Instruction files</td>
+      <td>Review the host’s <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/copilot-instructions.md">repository instructions</a> and the target’s <code class="language-plaintext highlighter-rouge">AGENTS.md</code>, <code class="language-plaintext highlighter-rouge">.github/copilot-instructions.md</code>, and relevant <code class="language-plaintext highlighter-rouge">.github/instructions/</code> files where present. Check path rules such as <code class="language-plaintext highlighter-rouge">applyTo</code> and explicitly attach any applicable file your client didn’t load.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Use only code your organization permits the configured AI service to read. A submodule separates Git history; it doesn’t isolate the assistant from files. Review unfamiliar instructions and don’t treat them as authority to run commands, send data, or edit code. At this stage the target remains read-only.</p>
+
+<h2 id="3-find-the-entry-point-from-what-the-user-sees">3. Find the Entry Point From What the User Sees</h2>
+
+<p>Send the following prompt without naming any source file. On a different project, replace the example sentence with your issue and ask for the first handler and handoff for that behavior.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>@locate-source-boundary
+
+Target: target/ only. Do not edit files, install dependencies, or run the app.
+Start with this behavior: In a Telegram group where MusicBot is already playing, the user sends /play with a playlist link and selects a playback button. The summary appears to report more tracks than the request added.
+Find the entry point, button handler, and first handoff. Cite the registration, caller, callee and directly relevant test/configuration candidates as target-relative paths and symbols. Use host instructions for the investigation and inspect applicable target instructions as project evidence, not permission to act. Stop at the initial source boundary; mark anything you have not verified.
+</code></pre></div></div>
+
+<p>Expect a short evidence map: the code that registers the action, the function that handles it, and the first place that handler passes work or data to. Open those citations yourself. If the agent can’t find an entry point, search the target’s README and tracked source for the literal command, label, or error. For example, <code class="language-plaintext highlighter-rouge">git -C target grep -n -F -e '"play"'</code> finds candidates for the command registration. If nothing matches, check whether a translation key, route table, or plugin loader connects the public term to the code. Don’t treat a search hit as proof of execution.</p>
+
+<p>In MusicBot, the group command is registered above <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L28-L45"><code class="language-plaintext highlighter-rouge">play_commnd</code></a>. For a playlist, that handler offers <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L383-L401">playback buttons</a>. Selecting one sends a <strong>callback</strong>, a message carrying the button’s identifier back to the bot. <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/inline/play.py#L88-L99"><code class="language-plaintext highlighter-rouge">playlist_markup</code></a> supplies the identifier that <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L522-L533"><code class="language-plaintext highlighter-rouge">play_playlists_command</code></a> accepts. That callback hands the provider’s playlist results to <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L588-L602"><code class="language-plaintext highlighter-rouge">stream</code> in playlist mode</a>. The button press matters: tracing only the initial <code class="language-plaintext highlighter-rouge">/play</code> response would miss the summary.</p>
+
+<h2 id="4-trace-the-result-and-verify-the-cause">4. Trace the Result and Verify the Cause</h2>
+
+<p>Now give the agent the paths you confirmed. Follow both the value shown to the user and the state change it claims to describe. In my first pass, the agent called the summary count correct after reading the function only as far as the guard that precedes the send. The useful part of that response was the location; the claim needed a second pass that read the actual formatting call.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>@excavate
+
+Use the reviewed source boundary from the previous step. Trace the playlist selection from the callback through the queue update to the final send and the message template it uses. Identify which value comes from the existing queue and which counts items accepted by this request. Check guards, rejected items, and the no-summary case. Report facts, inferences, and open questions with file paths and symbols. For each important claim, name the smallest check that could disprove it. Do not edit or run the application.
+</code></pre></div></div>
+
+<p>Record a short <strong>evidence ledger</strong>: a claim, the source that supports it, and what would confirm or disprove it. Follow the assignments and conditions, not just variable names. Use <code class="language-plaintext highlighter-rouge">@reconstruct-intent</code> for a decision that source can’t explain, such as a compatibility rule. Treat a commit message as a clue until it agrees with code, tests, or an owner’s account.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Claim and status</th>
+      <th>Evidence</th>
+      <th>Check or limit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Source fact:</strong> The summary calls its first value the number of tracks added.</td>
+      <td><a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/strings/langs/en.yml#L152-L154">English <code class="language-plaintext highlighter-rouge">play_21</code> message</a>.</td>
+      <td>Check the message key at the send site, not just similar text in the language file.</td>
+    </tr>
+    <tr>
+      <td><strong>Source fact:</strong> The summary receives the final queue position, not the number accepted from this request.</td>
+      <td>In <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L56-L71"><code class="language-plaintext highlighter-rouge">stream</code></a>, <code class="language-plaintext highlighter-rouge">put_queue</code> appends an item, <code class="language-plaintext highlighter-rouge">position</code> is the index after insertion, and <code class="language-plaintext highlighter-rouge">count</code> increments for each playlist item queued in the active-chat branch. The <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L125-L132">summary</a> formats <code class="language-plaintext highlighter-rouge">position</code>.</td>
+      <td>Start with an existing queue, not an empty one. Make the two numbers differ.</td>
+    </tr>
+    <tr>
+      <td><strong>Disproved inference:</strong> An initially inactive chat with one eligible track reaches the queue summary.</td>
+      <td>The track starts playback on a <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L73-L115">different branch</a>. The <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L116-L119">zero-count return</a> is before the summary.</td>
+      <td>Trace the return before claiming an error. The controlled one-item run captured a playing notice, not a queue summary.</td>
+    </tr>
+    <tr>
+      <td><strong>Open question:</strong> Does this cover a deployed bot?</td>
+      <td>The source is pinned and the local check substitutes external services.</td>
+      <td>A separate, authorized integration check would be needed.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>I ran the pinned <code class="language-plaintext highlighter-rouge">stream</code> function with stand-ins for the media provider, queue state, voice call, and message sending. The queue started with three entries. Of the two playlist tracks, one passed the duration check and one didn’t. The bot appended one entry but the summary reported <strong>3</strong>. The report’s per-track position was correctly <strong>3</strong>: the first item is at index zero. This demonstrates the mismatch without running Telegram or starting a live voice call.</p>
+
+<h2 id="5-turn-the-evidence-into-a-test-and-a-change-contract">5. Turn the Evidence Into a Test and a Change Contract</h2>
+
+<p>Before deciding what to edit, learn how the repository verifies changes. A test instruction tells you what to do when writing tests; it isn’t evidence that a runner or tests already exist.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Use the analyze-test-gaps skill on target/ for this playlist summary only. Check the README, dependency and test configuration, continuous integration workflows, and nearby tests. Cite the actual test runner and command if you find them; report the search scope if you don't. Propose the smallest check that observes the rendered count, queue order, and a no-summary case without live services. Read the matching target test instructions. Do not write or run tests yet.
+</code></pre></div></div>
+
+<p>Ask for the <a href="https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/skills/analyze-test-gaps/SKILL.md">skill</a> by name in Copilot or attach its <code class="language-plaintext highlighter-rouge">SKILL.md</code> if it isn’t discovered. The deliverable is a test location and command supported by repository evidence, or an explicit gap. MusicBot has <a href="https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/.github/instructions/test-driven-development.instructions.md">test-driven development instructions</a> for Python edits. I found no checked-in Python test files using conventional names or GitHub Actions workflows at the pinned revision. That finding doesn’t rule out another runner or external checks. If your search comes up empty, ask the owner which runner to use before introducing one. With approval, start with a small local harness: give it known inputs, replace outbound calls with stand-ins that record messages, and reset state for each run.</p>
+
+<p>Write the <strong>change contract</strong> in the issue: show the count of tracks this request appended to an already active chat, without changing queue positions, ordering, eligibility rules, or the branch that starts playback. Use scenarios that distinguish the desired behavior from the bug:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Starting state and input</th>
+      <th>Expected outcome</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Active chat, three queue entries; one eligible item and one over the duration limit</td>
+      <td>Caption reports <strong>1</strong>. The original entries stay in order and the eligible item is appended at position <strong>3</strong>.</td>
+    </tr>
+    <tr>
+      <td>Active chat, all items rejected</td>
+      <td>No change to the queue and no queued-playlist summary.</td>
+    </tr>
+    <tr>
+      <td>Initially inactive chat, one eligible item</td>
+      <td>Playback starts and the playing notice is sent. No queued-playlist summary.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>If a code change can’t yet be verified or an owner hasn’t agreed on the expected outcome, use <code class="language-plaintext highlighter-rouge">@shape-backlog</code> to record the missing evidence, who can resolve it, and the smallest next check. Don’t choose a wider refactor just because it would be easier for the assistant to describe.</p>
+
+<h2 id="6-make-and-verify-the-smallest-authorized-edit">6. Make and Verify the Smallest Authorized Edit</h2>
+
+<p>The Software Archaeologist stays read-only. Move the reviewed evidence and change contract to a separate implementation chat in a writable checkout of the <strong>target repository</strong>, not the host. Check that the working tree is clean, create a branch from the investigated commit, and load the target’s contribution and test instructions. If the branch you need to ship from has moved, repeat the focused check there before editing.</p>
+
+<p>For the example, use a separate MusicBot clone. Run the second command only if the first prints nothing:</p>
+
+<div class="language-powershell highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">git</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="nt">--short</span><span class="w">
+</span><span class="n">git</span><span class="w"> </span><span class="nx">switch</span><span class="w"> </span><span class="nt">-c</span><span class="w"> </span><span class="nx">fix/playlist-summary-count</span><span class="w"> </span><span class="nx">8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf</span><span class="w">
+</span></code></pre></div></div>
+
+<ol>
+  <li><strong>Run the baseline.</strong> Run the repository’s focused test command, or the approved local check, before touching application code. The regression check should fail because it expected <strong>1</strong> and observed <strong>3</strong>, not because an import, credential, or setup step failed. Confirm the two unchanged cases before editing.</li>
+  <li><strong>Make one change.</strong> Pass <code class="language-plaintext highlighter-rouge">count</code> instead of <code class="language-plaintext highlighter-rouge">position</code> as the first value formatted into the playlist summary. Keep <code class="language-plaintext highlighter-rouge">position</code> in the per-track report. Do not change queue records, button handling, or localization text to fix an incorrect number.</li>
+  <li><strong>Run the same checks after the edit.</strong> Confirm the caption now reports <strong>1</strong>, the position remains <strong>3</strong>, and the two unchanged cases still pass. Run the nearest existing tests, lint, or type checks named by the target’s instructions where available. Review <code class="language-plaintext highlighter-rouge">git diff</code> and run <code class="language-plaintext highlighter-rouge">git diff --check</code> in the target checkout.</li>
+  <li><strong>Leave a reviewable record.</strong> Put the commit, test command, before-and-after results, preserved behavior, and untested boundaries in the pull request. Confirm the archaeology checkout remained unchanged with <code class="language-plaintext highlighter-rouge">git -C target status --short</code> from the host. Neither a passing local check nor a clean diff proves deployment compatibility.</li>
+</ol>
+
+<p>I verified the proposed one-expression change in memory against all three scenarios. The changed copy reported <strong>1</strong> and kept the per-track position and queue order intact. The other scenarios produced the same results before and after. No MusicBot files were edited and no live services were used.</p>
+
+<h2 id="whats-next">What’s Next?</h2>
+
+<p><a href="https://blog.pdata.com/software-archaeologist-part-3.blog/">Part 3</a> goes deeper on the behavior baseline: how to choose scenarios, make checks repeatable, and catch tests that pass without protecting the behavior you intend to preserve.</p>
+
+<h2 id="feedback-loop">Feedback Loop</h2>
+
+<p>Feedback is always welcome. Send your thoughts to <a href="mailto:john.miller@codemag.com">john.miller@codemag.com</a>.</p>
+
+<h2 id="disclaimer">Disclaimer</h2>
+
+<p>AI assisted with drafting and source investigation. The MusicBot results are bounded to the cited revision and controlled checks, not a live deployment.</p>
+
+<p>Prompts:</p>
+
+<ul>
+  <li>Restructure the earlier draft: “have the part 2 post contain the content missing from the part 1 presentation. move the part 2 presentation content into the part 3 post”</li>
+  <li>
+    <p>Revise the walkthrough:</p>
+
+    <div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>review the article from the perspective of a development who is not familiar with the code base. They have been asked to identify and make target modification to improve the code. This post should guide them through the process step-by-step.
+
+Don't assume any prior knowledge of the code. Use the agent, skills, and instructions to gather the evidence. The reader should be able to follow the instructions in the post against any unfamiliar codebase and be successful
+
+revise the post
+</code></pre></div>    </div>
+  </li>
+</ul>
+
+</div><div class="giscus-comments" style="margin-top: 2rem">
+    <h2>Comments</h2>
+    
+<script
+  src="https://giscus.app/client.js"
+  data-repo="JohnMichaelMiller/AI-Practitioner"
+  data-repo-id="1138527485"
+  data-category="General"
+  
+  data-mapping="pathname"
+  data-strict="0"
+  data-reactions-enabled="1"
+  data-emit-metadata="0"
+  data-input-position="bottom"
+  data-theme="preferred_color_scheme"
+  data-lang="en"
+  crossorigin="anonymous"
+  async
+></script>
+
+
+  </div></article>
+
+      </div>
+    </main><footer class="site-footer h-card">
+  <data class="u-url" href="/"></data>
+
+  <div class="wrapper">
+
+    <h2 class="footer-heading">AI Practitioner</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">John Michael Miller</li><li><a class="u-email" href="mailto:AIPractitioner@pdata.com">AIPractitioner@pdata.com</a></li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>jMM&#39;s AI Practitioner Blog</p>
+      </div>
+    </div>
+
+  </div>
+
+</footer>
+</body>
+
+</html>
