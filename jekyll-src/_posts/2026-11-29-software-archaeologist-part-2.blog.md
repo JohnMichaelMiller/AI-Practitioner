@@ -35,7 +35,7 @@ Reading the whole repository takes hours. Searching for class names assumes you 
 
 There's a better way. Start with one behavior a user can see, use AI to trace it to the code that controls it, then verify a change small enough to explain in a pull request.
 
-I'll walk through a playlist-reporting bug in [MusicBot], a bot that plays music in Telegram groups. You don't need to run the bot or know Python to follow along. To use the method on your own repository, substitute a behavior you can describe from a ticket, a screenshot or a failing check. [Part 1][part 1] explains how to set up the Software Archaeologist repository. This post focuses on narrowing a symptom down to a fix.
+I'll walk through a playlist-reporting bug in Aviax Music Bot, the Telegram bot in the [MusicBot-SA repository][musicbot repo]. You don't need to run the bot or know Python to follow along. To use the method on your own repository, substitute a behavior you can describe from a ticket, a screenshot or a failing check. [Part 1][part 1] explains how to set up the Software Archaeologist repository. This post focuses on narrowing a symptom down to a fix.
 
 ## What Is Software Archaeology?
 
@@ -43,11 +43,11 @@ Software archaeology is the practice of working out how existing software behave
 
 The Software Archaeologist is the AI agent that does this investigation. It cites sources, separates facts from guesses and stops before editing anything. The process has five parts: describe the behavior, find the relevant code, form a hypothesis, test the change in isolation and document what you found.
 
-## The Example: MusicBot
+## The Example: Aviax Music Bot
 
-[MusicBot][MusicBot] responds to commands in Telegram groups to play tracks, manage playlists and control playback. It keeps a queue of tracks and posts a summary when a playlist is added. The repository is a fork of an existing open source project, chosen semi-randomly as an investigation target.
+[MusicBot-SA][musicbot repo] contains Aviax Music Bot, which responds to commands in Telegram groups to play tracks, manage playlists and control playback. The example below is scoped to the pinned MusicBot-SA revision.
 
-The bug: when a user adds a playlist, the summary can report more tracks than the request actually added.
+The suspected bug: when a playlist is added to an already active chat, the summary can report the queue position of the final item instead of the number of tracks accepted from this request.
 
 ## Step 1. Describe the Behavior Before Searching for Code
 
@@ -55,7 +55,7 @@ Start with what the user did, not a list of files. A user action gives you a con
 
 If your assignment is just "improve this codebase," ask the requester for one outcome to improve and one behavior to preserve. That turns a vague request into an observable starting point and makes sure the fix doesn't solve one problem by creating another.
 
-Write a short issue that covers the action, starting state, actual or suspected result, and expected result. Here's the MusicBot issue:
+Write a short issue that covers the action, starting state, actual or suspected result, and expected result. Here's the issue for Aviax Music Bot:
 
 <!-- PROMPT block -->
 <div style="border-left: 3px solid #888780; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
@@ -73,7 +73,7 @@ For another repository, replace the command with a button label, error message, 
 
 The [Software Archaeologist host repository][host repo] holds the investigation tools. The **target** is the code you want to understand, checked out at `target/` as a Git submodule. Follow the setup in [Part 1][part 1] to create a fresh host clone and swap in a target repository you're authorized to investigate.
 
-**Note:** The target is [MusicBot] at commit [`8bb0a2c`][MusicBot revision] {JOHN, THIS COMMIT REFERENCE IS CORRECT BUT THE EXPLANATION IS TO A CLOCKWORK PROJECT}. Every finding in this walkthrough applies only to that revision.
+**Note:** The target is [MusicBot-SA][musicbot repo] at commit [`96ce161`][musicbot revision]. Every source finding in this walkthrough applies only to that revision.
 
 Open the **host root** in VS Code, not `target/`, and select `software-archeologist` in the Copilot Chat agent picker. Or run `copilot --agent software-archeologist` from the host root in [GitHub Copilot CLI][copilot cli agents].
 
@@ -97,7 +97,7 @@ Send this prompt without naming any source file. For a different project, replac
   <div style="font-size: 14px; line-height: 1.6;">@locate-source-boundary
 
 **Target:** target/ only. Do not edit files, install dependencies, or run the app.
-Start with this behavior: In a Telegram group where MusicBot is already playing, the user sends /play with a playlist link and selects a playback button. The summary appears to report more tracks than the request added.
+Start with this behavior: In a Telegram group where Aviax Music Bot is already playing, the user sends /play with a playlist link and selects a playback button. The summary appears to report more tracks than the request added.
 Find the entry point, button handler, and first handoff. Cite the registration, caller, callee and directly relevant test/configuration candidates as target-relative paths and symbols. Use host instructions for the investigation and inspect applicable target instructions as project evidence, not permission to act. Stop at the initial source boundary; mark anything you have not verified.</div>
 </div>
 
@@ -105,7 +105,7 @@ Expect a short evidence map: the code that registers the action, the function th
 
 If the agent can't find an entry point, search the README and source for the literal command, label or error. For example, `git -C target grep -n -F -e '"play"'` finds candidates for the command registration. If nothing matches, check whether a translation key, route table or plugin loader connects the public term to the code. A search hit isn't proof the code runs.
 
-For MusicBot, the evidence map looks like this:
+For MusicBot-SA, the evidence map looks like this:
 
 ```text
 Entry point: AviaxMusic/plugins/play/play.py
@@ -117,21 +117,21 @@ Button boundary: AviaxMusic/utils/inline/play.py
 
 Callback and handoff: AviaxMusic/plugins/play/play.py
 - play_playlists_command() at lines 522-533 accepts the callback.
-- Lines 588-602 pass the provider's playlist results to stream(..., playlist=1).
+- Lines 588-602 pass the provider's playlist results to stream(..., streamtype="playlist").
 
 Status: The public command, callback, and first stream handoff are verified.
 Open question: Which queue and summary values are used after the handoff?
 ```
 
-The file names are specific to MusicBot, but the pattern works anywhere: find the public action, the handler and the first handoff.
+The file names are specific to MusicBot-SA, but the pattern works anywhere: find the public action, the handler and the first handoff.
 
-Here's the verified path. MusicBot registers `/play` in [`play_commnd`][command handler]. For a playlist request, the handler creates [playback buttons][button creation], and each button carries an identifier from [`playlist_markup`][button identifier]. When a user selects a button, [`play_playlists_command`][callback handler] handles the callback and passes the playlist results to [`stream` in playlist mode][callback handoff]. The next question is which queue and summary values `stream` uses.
+Here's the source path. Aviax Music Bot registers `/play` in [`play_commnd`][command handler]. For a playlist request, the handler creates [playback buttons][button creation], and each button carries an identifier from [`playlist_markup`][button identifier]. When a user selects a button, [`play_playlists_command`][callback handler] handles the callback and passes the playlist results to [`stream` in playlist mode][callback handoff]. The next question is which queue and summary values `stream` uses.
 
 ## Step 4. Trace the Result and Verify the Cause
 
 Now give the agent the paths you confirmed, and have it follow both the value shown to the user and the queue change that value describes.
 
-Don't accept the first answer at face value. On my first pass, the agent said the summary count was correct, but it had stopped reading at the guard before the send. The location was useful; the conclusion needed a second pass that read the actual formatting call.
+Don't accept the first answer at face value. An agent may stop at a guard before reading the formatting call that actually sends the summary. The location can be useful while the conclusion still needs a second pass.
 
 <!-- PROMPT block -->
 <div style="border-left: 3px solid #888780; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
@@ -148,12 +148,13 @@ The output should separate source facts from conclusions:
   <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Response</div>
   <div style="font-size: 14px; line-height: 1.6;">Facts:
 
-- AviaxMusic/utils/stream/stream.py:56-71: put_queue() appends eligible items,
+- AviaxMusic/utils/stream/stream.py:56-71 and AviaxMusic/utils/stream/queue.py:9-46:
+  put_queue() appends eligible items,
   position is assigned after insertion, and count increments for each accepted
   playlist item in the active-chat branch.
 
-- AviaxMusic/utils/stream/stream.py:116-119: the active-chat summary guard
-  rejects count == 0, so an empty result has no playlist summary.
+- AviaxMusic/utils/stream/stream.py:116-119: the summary guard returns when no
+  playlist items were accepted, so that request has no playlist summary.
 
 - AviaxMusic/utils/stream/stream.py:125-132: the final send formats position
   as its first summary value.
@@ -180,15 +181,15 @@ Record the results in a short **evidence ledger**: each claim, the source that s
 | Claim and status | Evidence | Check or limit |
 | --- | --- | --- |
 | **Source fact:** The summary calls its first value the number of tracks added. | [English `play_21` message][summary text]. | Check the message key at the send site, not just similar text in the language file. |
-| **Source fact:** The summary receives the final queue position, not the number of tracks accepted from this request. | In [`stream`][queue values], `put_queue` appends an item, `position` is the index after insertion and `count` increments for each playlist item queued in the active-chat branch. The [summary][summary send] formats `position`. | Start with an existing queue, not an empty one, so the two numbers differ. |
-| **Disproved inference:** An initially inactive chat with one eligible track reaches the queue summary. | The track starts playback on a [different branch][inactive branch]. The [zero-count return][summary guard] comes before the summary. | Trace the return before claiming an error. The controlled one-item run produced a playing notice, not a queue summary. |
-| **Open question:** Does this cover a deployed bot? | The source is pinned and the local check substitutes stand-ins for external services. | A separate, authorized integration check would be needed. |
+| **Source fact:** The summary receives the final queue position, not the number of tracks accepted from this request. | In [`stream`][queue values], [`put_queue`][queue append] appends an item, `position` is the index after insertion and `count` increments for each playlist item queued in the active-chat branch. The [summary][summary send] formats `position`. | Start with an existing queue, not an empty one, so the two numbers differ. |
+| **Disproved inference:** An initially inactive chat with one eligible track reaches the queue summary. | The [inactive branch][inactive branch] calls the playback-start path without incrementing the active-chat count. The [zero-count return][summary guard] comes before the summary. | This is a source trace only; a controlled check would confirm runtime behavior. |
+| **Open question:** Does this cover a deployed bot? | The source is pinned; no local harness or live service check was run for this revision. | A separate, authorized integration check would be needed. |
 
-To confirm the cause, I ran the pinned `stream` function with stand-ins for the media provider, queue state, voice call and message sending. The queue started with three entries. Of two playlist tracks, one passed the duration check and one didn't. The bot appended one track, but the summary reported **3**. The per-track position of **3** was correct, because the first item is at index zero. That confirms the mismatch without running Telegram or a live voice call:
+The pinned source supports a focused prediction: if the active queue starts with three entries and one of two playlist tracks passes the duration check, the bot appends that track at position **3** and increments the request's accepted-item count to **1**. The summary formats the position, so it would report **3** where the message says tracks were added. This is a source-based trace, not a harness run:
 
 <!-- RESPONSE block -->
 <div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
-  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Mismatch Confirmed</div>
+  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Source-based Mismatch Prediction</div>
   <div style="font-size: 14px; line-height: 1.6;">active chat: starting queue = [existing-1, existing-2, existing-3]
 
 
@@ -206,7 +207,7 @@ queued-playlist summary: 3 tracks added
 
 expected summary: 1 track added
 
-RESULT: MISMATCH</div>
+SOURCE-BASED PREDICTION: MISMATCH</div>
 </div>
 
 ## Step 5. Turn the Evidence Into a Test and a Change Contract
@@ -216,17 +217,17 @@ Before you edit anything, find out how the repository verifies changes. A test i
 <!-- RESPONSE block -->
 <div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
   <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">how the repository verifies changes</div>
-  <div style="font-size: 14px; line-height: 1.6;">Use the analyze-test-gaps skill on target/ for this playlist summary only. Check the README, dependency and test configuration, continuous integration workflows, and nearby tests. Cite the actual test runner and command if you find them; report the search scope if you don't. Propose the smallest check that observes the rendered count, queue order, and a no-summary case without live services. Read the matching target test instructions. Do not write or run tests yet.</div>
+  <div style="font-size: 14px; line-height: 1.6;">Use the analyze-test-gaps skill on target/ for this playlist summary only. Check the README, dependency and test configuration, continuous integration workflows, and nearby tests. Cite the actual test runner and command if you find them; report the search scope if you don't. Propose the smallest check that observes the rendered count, queue order, and a no-summary case without live services. Search for matching target test instructions and read them if present. Do not write or run tests yet.</div>
 </div>
 
 Ask for the [skill][test-gap skill] by name, or attach its `SKILL.md` if Copilot doesn't discover it. You should get back a test location and command backed by repository evidence, or a clear statement that none exists.
 
 <!-- RESPONSE block -->
 <div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
-  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">MusicBot test-gap analysis output:</div>
-  <div style="font-size: 14px; line-height: 1.6;">The README, dependency/test configuration, CI workflows, and nearby-test search did not identify a checked-in test runner or command for this behavior. The recorded search found no conventionally named Python test files and no GitHub Actions workflows; therefore, there is no evidence-based test location or command to cite. The matching [Python test-driven development instructions][test instructions] describe expectations for Python edits, but do not establish that a runner exists.
+  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">MusicBot-SA test-gap search:</div>
+  <div style="font-size: 14px; line-height: 1.6;">The checked-out [README][musicbot readme], [requirements file][musicbot requirements], and source tree did not identify a test runner or a checked-in test for this behavior. The search found no test files, GitHub Actions workflows, or target test-instruction files. That means there is no repository-provided test command or location to cite from this checkout.
 
-Smallest proposed check: an approved local harness around the playlist queueing function, with outbound messages replaced by recording stand-ins. For an active chat seeded with three queue entries and one accepted playlist item, assert the rendered summary says **1** and the original queue order is preserved with the item appended at position **3**. For an all-rejected playlist, assert the queue is unchanged and no summary is recorded. This needs no live services. No tests were written or run; confirm the harness location and invocation with the repository owner first.
+Smallest proposed check: an approved local harness around the playlist queueing function, with outbound messages replaced by recording stand-ins. For an active chat seeded with three queue entries and one accepted playlist item, assert the rendered summary says **1** and the original queue order is preserved with the item appended at position **3**. For an all-rejected playlist, assert the queue is unchanged and no summary is recorded. No harness or tests were written or run for this post; confirm the harness location and invocation with the repository owner first.
 </div>
 </div>
 
@@ -256,22 +257,22 @@ If you can't verify a change yet, or the owner hasn't agreed on the expected out
 
 ## Step 6. Make and Verify the Smallest Authorized Edit
 
-The Software Archaeologist stays read-only. Take the reviewed evidence and change contract to a separate implementation chat in a writable checkout of the **target repository**, not the host. Confirm the working tree is clean, create a branch from the investigated commit and load the target's contribution and test instructions. If the branch you'll ship from has moved, repeat the focused check there before editing.
+The Software Archaeologist stays read-only. Take the reviewed evidence and change contract to a separate implementation chat in a writable checkout of the **target repository**, not the host. Confirm the working tree is clean, create a branch from the investigated commit and look for the target's contribution and test instructions. Read any applicable guidance you find. If the branch you'll ship from has moved, repeat the focused check there before editing.
 
-For the example, use a separate MusicBot clone. Run the second command only if the first prints nothing:
+For the example, use a separate MusicBot-SA clone. Run the second command only if the first prints nothing:
 
 ```powershell
 git status --short
 git switch -c fix/playlist-summary-count
 ```
 
-Then work through four prompts.
+Then work through four prompts. In the inspected MusicBot-SA checkout, no target test instructions or test runner were found, so confirm the test approach with the repository owner before implementing the harness.
 
-**1. Establish a baseline.** Have the AI read the target's `AGENTS.md`, contribution guide and test instructions, confirm the tree is clean, then run the focused check before changing any code. It should stop and report missing prerequisites rather than treat setup failures as regressions. The baseline must reproduce **3** in the active-chat summary and confirm the other two scenarios behave as expected:
+**1. Establish a baseline.** Have the AI read the target's contribution and test guidance, confirm the tree is clean, then run the focused check before changing any code. It should stop and report missing prerequisites rather than treat setup failures as regressions. The following is the source-based expected baseline for this revision, not a test result; run the harness before editing:
 
 <!-- RESPONSE block -->
 <div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
-  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Establish a baseline</div>
+  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Source-based baseline expectation (not run)</div>
   <div style="font-size: 14px; line-height: 1.6;">active chat: starting queue length = 3
 
 playlist input: 2 tracks
@@ -286,11 +287,11 @@ queued-playlist summary: 3 tracks added
 
 expected summary: 1 track added
 
-RESULT: FAIL - summary count is position, not accepted-track count
+EXPECTED FROM SOURCE: summary count is position, not accepted-track count
 
 all rejected: queue unchanged, summary sent = false
 
-initially inactive: playback started, summary sent = false</div>
+initially inactive: join_call invoked, queued-playlist summary sent = false</div>
 </div>
 
 Ask the AI to explain why **3** is the track's appended position while **1** is the count the summary should report.
@@ -372,11 +373,11 @@ Owner decision required: approve deployment after live or
 environment-specific verification.
 ```
 
-I verified the proposed one-expression change in memory against all three scenarios. The changed code reported **1** and kept the per-track position and queue order intact. The other two scenarios behaved the same before and after. I didn't edit any MusicBot files or use any live services.
+The pinned source supports a narrow change contract: use the accepted-item count for the playlist summary while keeping the per-track queue position unchanged. I have not implemented or tested that change in MusicBot-SA. Confirm the three scenarios with a focused harness before editing, then repeat them after the change.
 
 ## Conclusion
 
-You don't need to understand an entire codebase to fix one bug in it safely. Start with a symptom a user can see, let the AI trace it to the responsible code and record what's proven and what's still a guess. Then make one small, verified change. In the MusicBot example, that meant a one-expression fix backed by evidence, three baseline scenarios and a clear list of what still needs an owner's approval.
+You don't need to understand an entire codebase to fix one bug in it safely. Start with a symptom a user can see, let the AI trace it to the responsible code and record what's proven and what's still a guess. Then make one small, verified change. In this MusicBot-SA example, the source points to a likely count-versus-position mismatch; a focused baseline and post-change check are still needed before calling it fixed.
 
 ## What's Next?
 
@@ -388,7 +389,7 @@ Feedback is always welcome. Send your thoughts to [john.miller@codemag.com](mail
 
 ## Disclaimer
 
-AI assisted with drafting and source investigation. The MusicBot results apply only to the cited revision and controlled checks, not a live deployment.
+AI assisted with drafting and source investigation. The source findings apply only to the cited MusicBot-SA revision. No harness, live Telegram integration, or deployment behavior was tested for this revision.
 
 Prompt:
 
@@ -399,43 +400,47 @@ Prompt:
 ## References
 
 - [Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules](https://www.codemag.com/Blog/AIPractitioner/point-github-agents-any-codebase)
-- [MusicBot Repository](https://github.com/jMM-at-CODEGroup/MusicBot)
-- [MusicBot Revision](https://github.com/jMM-at-CODEGroup/MusicBot/commit/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf)
+- [MusicBot-SA Repository](https://github.com/j0hnnymiller/MusicBot-SA)
+- [MusicBot-SA Revision](https://github.com/j0hnnymiller/MusicBot-SA/commit/96ce1613a269f69f0fbe7d0508c4368978047c5f)
+- [MusicBot-SA README](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/README.md)
+- [MusicBot-SA Requirements](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/requirements.txt)
 - [Software Archaeologist Repository](https://github.com/j0hnnymiller/software-archaeologist)
 - [Software Archaeologist Agent](https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md)
 - [Software Archaeologist Skills](https://github.com/j0hnnymiller/software-archaeologist/tree/main/.github/skills)
 - [Software Archaeologist Instructions](https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/copilot-instructions.md)
 - [Software Archaeologist Test-Gap Skill](https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/skills/analyze-test-gaps/SKILL.md)
 - [Invoking Custom Agents in GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/invoke-custom-agents)
-- [MusicBot Command Handler](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L28-L45)
-- [MusicBot Button Creation](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L383-L401)
-- [MusicBot Button Identifier](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/inline/play.py#L88-L99)
-- [MusicBot Callback Handler](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L522-L533)
-- [MusicBot Callback Handoff](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L588-L602)
-- [MusicBot Summary](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/strings/langs/en.yml#L152-L154)
-- [MusicBot Queue Values](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L56-L71)
-- [MusicBot Inactive Branch](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L73-L115)
-- [MusicBot Summary Guard](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L116-L119)
-- [MusicBot Summary Send](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L125-L132)
-- [MusicBot Test Instructions](https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/.github/instructions/test-driven-development.instructions.md)
+- [MusicBot-SA Command Handler](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L28-L45)
+- [MusicBot-SA Button Creation](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L383-L401)
+- [MusicBot-SA Button Identifier](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/inline/play.py#L88-L99)
+- [MusicBot-SA Callback Handler](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L522-L533)
+- [MusicBot-SA Callback Handoff](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L588-L602)
+- [MusicBot-SA Summary Text](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/strings/langs/en.yml#L154)
+- [MusicBot-SA Queue Values](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L56-L71)
+- [MusicBot-SA Inactive Branch](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L73-L115)
+- [MusicBot-SA Queue Append](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/queue.py#L9-L46)
+- [MusicBot-SA Summary Guard](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L116-L119)
+- [MusicBot-SA Summary Send](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L125-L132)
 
 [part 1]: https://www.codemag.com/Blog/AIPractitioner/point-github-agents-any-codebase
-[MusicBot]: https://github.com/jMM-at-CODEGroup/MusicBot
-[MusicBot revision]: https://github.com/jMM-at-CODEGroup/MusicBot/commit/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf
+[musicbot repo]: https://github.com/j0hnnymiller/MusicBot-SA
+[musicbot readme]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/README.md
+[musicbot requirements]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/requirements.txt
+[musicbot revision]: https://github.com/j0hnnymiller/MusicBot-SA/commit/96ce1613a269f69f0fbe7d0508c4368978047c5f
 [host repo]: https://github.com/j0hnnymiller/software-archaeologist
 [copilot cli agents]: https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/invoke-custom-agents
 [agent file]: https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/agents/software-archeologist.agent.md
 [skills folder]: https://github.com/j0hnnymiller/software-archaeologist/tree/main/.github/skills
 [host instructions]: https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/copilot-instructions.md
 [test-gap skill]: https://github.com/j0hnnymiller/software-archaeologist/blob/main/.github/skills/analyze-test-gaps/SKILL.md
-[test instructions]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/.github/instructions/test-driven-development.instructions.md
-[command handler]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L28-L45
-[button creation]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L383-L401
-[button identifier]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/inline/play.py#L88-L99
-[callback handler]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L522-L533
-[callback handoff]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/plugins/play/play.py#L588-L602
-[summary text]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/strings/langs/en.yml#L152-L154
-[queue values]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L56-L71
-[inactive branch]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L73-L115
-[summary guard]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L116-L119
-[summary send]: https://github.com/jMM-at-CODEGroup/MusicBot/blob/8bb0a2c8e90ea1f45b6a90eb64488176ae9d5faf/AviaxMusic/utils/stream/stream.py#L125-L132
+[command handler]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L28-L45
+[button creation]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L383-L401
+[button identifier]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/inline/play.py#L88-L99
+[callback handler]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L522-L533
+[callback handoff]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/plugins/play/play.py#L588-L602
+[summary text]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/strings/langs/en.yml#L154
+[queue values]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L56-L71
+[inactive branch]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L73-L115
+[queue append]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/queue.py#L9-L46
+[summary guard]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L116-L119
+[summary send]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L125-L132
