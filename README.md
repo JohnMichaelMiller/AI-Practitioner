@@ -130,7 +130,7 @@ This repository includes tools for managing multiple GitHub accounts:
 ## Blog Posts
 
 - **[jekyll-src/\_posts/2026-11-29-software-archaeologist-part-2.blog.md](jekyll-src/_posts/2026-11-29-software-archaeologist-part-2.blog.md)**: Part 2 of Software Archaeology with AI, a step-by-step guide from an unfamiliar codebase to a verified, targeted change using MusicBot as the example. [AI log](ai-logs/2026/11/29/ab6f643d-61dd-4ca4-ac3e-1fb46e7cab17/conversation.md)
-- **[jekyll-src/\_posts/2026-11-29-software-archaeologist-part-3.blog.md](jekyll-src/_posts/2026-11-29-software-archaeologist-part-3.blog.md)**: Part 3 of Software Archaeology with AI, turning the prior evidence ledger into a reproducible behavior baseline. [AI log](ai-logs/2026/11/29/96827afd-37d7-407c-90a3-bc8992b8f0e7/conversation.md)
+- **[jekyll-src/\_posts/2026-12-29-software-archaeologist-part-3.blog.md](jekyll-src/_posts/2026-12-29-software-archaeologist-part-3.blog.md)**: Part 3 of Software Archaeology with AI, using a pinned MusicBot revision to build and challenge a repeatable behavior baseline. [AI log](ai-logs/2026/12/07/6dc0d189-269c-4ec9-b0a2-ef3d71382034/conversation.md)
 
 ## CODE Publication Copies
 
