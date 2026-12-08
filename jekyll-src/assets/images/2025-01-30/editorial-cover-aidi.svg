@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" role="img" aria-labelledby="title description">
+  <title id="title">Adding Dependency Injection to an Existing Solution</title>
+  <desc id="description">Separate collaborators so existing code can be tested without broad rewrites. Editorial illustration in a dark navy, teal, and amber palette.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#081522"/><stop offset=".55" stop-color="#102637"/><stop offset="1" stop-color="#07111d"/></linearGradient>
+    <linearGradient id="layers" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#183448"/><stop offset=".5" stop-color="#24505b"/><stop offset="1" stop-color="#152e40"/></linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ce2dc" stop-opacity=".2"/><stop offset="1" stop-color="#4f9fae" stop-opacity=".04"/></linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#9cc5d0" stroke-opacity=".05"/></pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#020810" flood-opacity=".4"/></filter>
+    <style>
+      .head { font: 650 43px 'Segoe UI',Arial,sans-serif; fill:#f3f5ef; }
+      .sub { font: 18px 'Segoe UI',Arial,sans-serif; fill:#a8bdc6; }
+      .label { font: 700 14px 'Segoe UI',Arial,sans-serif; fill:#83d8d2; letter-spacing:2px; }
+      .paneltitle { font: 700 13px 'Segoe UI',Arial,sans-serif; fill:#dce9e7; letter-spacing:1.6px; }
+      .body { font: 15px 'Segoe UI',Arial,sans-serif; fill:#c6d5d7; }
+      .small { font: 12px 'Segoe UI',Arial,sans-serif; fill:#8fa9b0; }
+      .step { font: 14px 'Segoe UI',Arial,sans-serif; fill:#d8e6e3; font-weight:600; }
+      .num,.micro { font: 700 11px 'Segoe UI',Arial,sans-serif; fill:#dcece8; }
+      .bar { stroke:#5d8e99; stroke-width:3; stroke-linecap:round; }
+      .line { stroke:#70d2c8; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+      .mutedline { stroke:#597b86; stroke-width:4; stroke-linecap:round; }
+      .amberline { stroke:#eab574; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+      .frame { fill:#102432; stroke:#69d2c8; stroke-width:3; }
+      .panel { fill:#132c39; stroke:#4b818d; stroke-width:2; }
+      .highlight { fill:#183947; stroke:#eab574; stroke-width:2; }
+      .rule,.axis { stroke:#42606c; stroke-width:2; fill:none; }
+      .boundary { fill:#102432; stroke:#6fcfc8; stroke-width:3; stroke-dasharray:7 6; }
+      .node,.nodes circle,.nodes rect { fill:#173b49; stroke:#78d9cf; stroke-width:3; }
+      .ambernode { fill:#214b55; stroke:#f0bb72; stroke-width:3; }
+      .amber { fill:#eab574; } .teal { fill:#72d0c3; }
+      .edges,.branch,.dash { fill:none; stroke:#60c6bf; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+      .dash { stroke-dasharray:7 8; } .check { fill:none; stroke:#8ce1d4; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+      .cells rect { fill:#173b48; stroke:#4e8d99; stroke-width:2; }
+      .dbtop { fill:#1b4651; stroke:#73d9cf; stroke-width:3; } .dbbody { fill:#13313e; stroke:#65c8c1; stroke-width:3; }
+      .bar1 { fill:#358d91; } .bar2 { fill:#58b8ae; } .bar3 { fill:#e6a862; }
+      .chartline { fill:none; stroke:#e8f4ef; stroke-width:3; stroke-linecap:round; } .dot { fill:#e8f4ef; }
+      .stepcircle { fill:#173c48; stroke:#70d2c8; stroke-width:2; }
+    </style>
+  </defs>
+  <rect width="1440" height="810" fill="url(#bg)"/><rect width="1440" height="810" fill="url(#grid)"/>
+  <circle cx="710" cy="408" r="330" fill="#35b8b2" opacity=".04"/><circle cx="1220" cy="185" r="250" fill="#eaa95b" opacity=".03"/>
+  <path d="M0 548 180 514l146 34 202-48 151 35 196-53 164 30 180-46 221 42v302H0Z" fill="#0b1c2a"/>
+  <path d="m0 606 197-42 156 32 184-48 171 36 201-47 169 39 186-42 176 34v242H0Z" fill="url(#layers)" opacity=".8"/>
+  <path d="m0 670 211-35 169 24 198-44 168 39 199-44 174 31 182-35 138 29v175H0Z" fill="#102738" opacity=".95"/>
+  <g fill="#79d8d1" opacity=".5"><circle cx="119" cy="598" r="3"/><circle cx="272" cy="568" r="2"/><circle cx="448" cy="596" r="3"/><circle cx="966" cy="566" r="2"/><circle cx="1160" cy="598" r="3"/><circle cx="1310" cy="570" r="2"/></g>
+  <text x="92" y="100" class="label">AI PRACTITIONER / LEGACY CODE / TESTABILITY</text>
+  <text x="90" y="164" class="head">Create test seams</text><text x="90" y="211" class="head">with dependency injection</text>
+  <text x="92" y="252" class="sub">Separate collaborators so existing code can be tested without broad rewrites.</text>
+  <g filter="url(#shadow)">
+    <rect x="90" y="319" width="340" height="238" rx="18" fill="#101f2c" stroke="#60808e" stroke-opacity=".45"/>
+    <rect x="90" y="319" width="340" height="48" rx="18" fill="#1b3040"/><path d="M90 348h340v19H90z" fill="#1b3040"/>
+    <circle cx="117" cy="343" r="5" fill="#ee9c62"/><circle cx="136" cy="343" r="5" fill="#e7ca7b"/><circle cx="155" cy="343" r="5" fill="#78c9b8"/>
+    <text x="181" y="348" class="paneltitle">SIGNALS</text><g><circle cx="119" cy="408" r="5" fill="#7bd8ce"/><text x="138" y="414" class="body">Tight coupling</text><path d="M274 408h90" class="bar" opacity="0.76"/></g><g><circle cx="119" cy="450" r="5" fill="#eab574"/><text x="138" y="456" class="body">Interfaces</text><path d="M274 450h90" class="bar" opacity="0.66"/></g><g><circle cx="119" cy="492" r="5" fill="#6eb6bb"/><text x="138" y="498" class="body">Safe seams</text><path d="M274 492h90" class="bar" opacity="0.56"/></g>
+  </g>
+  <g>
+    <path d="M442 438h93" stroke="#63d2c8" stroke-opacity=".75" stroke-width="2" stroke-dasharray="6 8"/><circle cx="535" cy="438" r="5" fill="#76e0d4"/>
+    <circle cx="720" cy="438" r="169" fill="url(#lens)" stroke="#82e6df" stroke-width="4" opacity=".9"/><circle cx="720" cy="438" r="151" fill="none" stroke="#b6f2ec" stroke-opacity=".2" stroke-width="2"/>
+    <path d="M596 388c29-42 72-68 124-77" fill="none" stroke="#e3fbf7" stroke-opacity=".32" stroke-width="5" stroke-linecap="round"/>
+    <rect x="620" y="365" width="200" height="150" rx="16" class="boundary"/><text x="720" y="391" text-anchor="middle" class="micro">TESTABLE BOUNDARY</text><path d="M665 445h110" class="line"/><circle cx="660" cy="445" r="18" class="node"/><circle cx="720" cy="445" r="23" class="ambernode"/><circle cx="780" cy="445" r="18" class="node"/><text x="720" y="450" text-anchor="middle" class="micro">IFACE</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="1008" y="319" width="342" height="238" rx="18" fill="#111f2b" stroke="#6b8791" stroke-opacity=".52"/>
+    <text x="1038" y="350" class="paneltitle">THREE MOVES</text><path d="M1038 368h282" stroke="#334d5b"/>
+    <g><circle cx="1048" cy="408" r="14" class="stepcircle"/><text x="1048" y="413" text-anchor="middle" class="num">1</text><text x="1076" y="405" class="step">Find the dependency</text><text x="1076" y="423" class="small">Trace the coupling</text></g><g><circle cx="1048" cy="456" r="14" class="stepcircle"/><text x="1048" y="461" text-anchor="middle" class="num">2</text><text x="1076" y="453" class="step">Add an interface</text><text x="1076" y="471" class="small">Inject the collaborator</text></g><g><circle cx="1048" cy="504" r="14" class="stepcircle"/><text x="1048" y="509" text-anchor="middle" class="num">3</text><text x="1076" y="501" class="step">Prove behavior</text><text x="1076" y="519" class="small">Run focused tests</text></g>
+  </g>
+  <path d="M92 684h1256" stroke="#50707d" stroke-opacity=".48"/>
+  <text x="93" y="724" class="small" font-weight="700" letter-spacing="1.7">FIELD NOTE</text>
+  <text x="93" y="753" fill="#d2e0df" font-family="Consolas,monospace" font-size="14">AIDI</text>
+  <text x="482" y="724" class="small" font-weight="700" letter-spacing="1.4">SMALL BOUNDARIES / TESTABLE BEHAVIOR</text>
+  <text x="482" y="753" fill="#d2e0df" font-family="Segoe UI,Arial,sans-serif" font-size="14">A clear boundary turns intent into work that can be reviewed.</text>
+  <circle cx="1326" cy="739" r="5" fill="#f1bd76"/>
+</svg>
