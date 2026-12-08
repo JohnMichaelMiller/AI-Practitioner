@@ -46,11 +46,6 @@ The Software Archaeology approach asks us to choose an observation boundary, ran
 
 The reported defect is visible in the playlist summary sent to the user. The smallest useful local boundary is the playlist branch of [`stream()`](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L36-L132). I record the summary count, each accepted item's reported queue position, the resulting queue, voice-call joins, playing notices, and surfaced errors.
 
-<figure>
-  <img src="https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-12-29/playlist-summary-defect-reconstruction.png" alt="Reconstruction of the S1 harness result: one eligible item is accepted, but the original playlist summary reports three tracks because its queue position is three" />
-  <figcaption>Reconstruction from the recorded test results, not a live bot screenshot: S1 accepts one item, but the original summary reports 3 because the item's zero-based queue position is 3.</figcaption>
-</figure>
-
 The boundary includes queue state because a correct count alone does not prove that the existing entries stayed in order. It includes the join and playing notice because an initially inactive chat follows a different branch. It does not attempt to validate Telegram, YouTube, or a live voice call; those are service boundaries that a local fake cannot establish.
 
 The target repository had no checked-in tests or test runner for this behavior. I built a standalone harness outside that repository using pytest, a Python test framework. It reads `stream.py`, `queue.py`, and the English strings from the pinned commit using `git show`. Then it executes the two source modules with imported dependencies replaced by safe stubs. It never imports `AviaxMusic` or adds the target repository to Python's import path (`sys.path`).
