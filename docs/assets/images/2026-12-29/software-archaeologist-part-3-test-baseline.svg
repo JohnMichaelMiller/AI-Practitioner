@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" role="img" aria-labelledby="title description">
+  <title id="title">Capture behavior before changing unfamiliar software</title>
+  <desc id="description">A test harness compares observed and expected behavior while uncovering a legacy codebase.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081522"/>
+      <stop offset="0.55" stop-color="#102637"/>
+      <stop offset="1" stop-color="#07111d"/>
+    </linearGradient>
+    <linearGradient id="strata" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#183448"/>
+      <stop offset="0.5" stop-color="#24505b"/>
+      <stop offset="1" stop-color="#152e40"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6ce2dc" stop-opacity="0.23"/>
+      <stop offset="1" stop-color="#4f9fae" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd28a"/>
+      <stop offset="1" stop-color="#f09a52"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#9cc5d0" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#020810" flood-opacity="0.46"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="810" fill="url(#background)"/>
+  <rect width="1440" height="810" fill="url(#grid)"/>
+  <circle cx="710" cy="408" r="330" fill="#35b8b2" opacity="0.045"/>
+  <circle cx="1220" cy="185" r="250" fill="#eaa95b" opacity="0.035"/>
+
+  <g opacity="0.9">
+    <path d="M0 526 180 494l146 34 202-48 151 35 196-53 164 30 180-46 221 42v322H0Z" fill="#0b1c2a"/>
+    <path d="m0 586 197-42 156 32 184-48 171 36 201-47 169 39 186-42 176 34v262H0Z" fill="url(#strata)" opacity="0.8"/>
+    <path d="m0 652 211-35 169 24 198-44 168 39 199-44 174 31 182-35 138 29v193H0Z" fill="#102738" opacity="0.95"/>
+    <path d="m0 720 226-31 171 18 204-36 169 32 205-36 179 28 172-30 113 20v125H0Z" fill="#0b1926"/>
+  </g>
+
+  <g fill="#79d8d1" opacity="0.55">
+    <circle cx="119" cy="583" r="3"/><circle cx="272" cy="551" r="2"/>
+    <circle cx="448" cy="584" r="3"/><circle cx="606" cy="540" r="2"/>
+    <circle cx="786" cy="580" r="3"/><circle cx="964" cy="546" r="2"/>
+    <circle cx="1158" cy="576" r="3"/><circle cx="1312" cy="548" r="2"/>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="92" y="106" fill="#83d8d2" font-size="16" font-weight="700" letter-spacing="3">SOFTWARE ARCHAEOLOGY  /  PART 03</text>
+    <text x="90" y="171" fill="#f3f5ef" font-size="43" font-weight="650" letter-spacing="0.4">Capture behavior</text>
+    <text x="90" y="220" fill="#f3f5ef" font-size="43" font-weight="650" letter-spacing="0.4">before the change</text>
+    <text x="92" y="258" fill="#a8bdc6" font-size="18">A repeatable baseline separates what the code does from what it should do.</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="91" y="315" width="366" height="225" rx="18" fill="#101f2c" stroke="#60808e" stroke-opacity="0.42"/>
+    <rect x="91" y="315" width="366" height="48" rx="18" fill="#1b3040"/>
+    <path d="M91 345h366v18H91z" fill="#1b3040"/>
+    <circle cx="119" cy="339" r="5" fill="#ee9c62"/>
+    <circle cx="138" cy="339" r="5" fill="#e7ca7b"/>
+    <circle cx="157" cy="339" r="5" fill="#78c9b8"/>
+    <text x="184" y="345" fill="#d2e0e1" font-family="Segoe UI, Arial, sans-serif" font-size="14">stream.py</text>
+    <g fill="none" stroke-linecap="round" stroke-width="4" opacity="0.9">
+      <path d="M122 395h71" stroke="#65c6bd"/><path d="M205 395h183" stroke="#557584"/>
+      <path d="M143 422h105" stroke="#e9b56c"/><path d="M259 422h138" stroke="#557584"/>
+      <path d="M143 449h166" stroke="#65c6bd"/><path d="M319 449h76" stroke="#557584"/>
+      <path d="M164 476h78" stroke="#e9b56c"/><path d="M252 476h143" stroke="#557584"/>
+      <path d="M143 503h125" stroke="#65c6bd"/><path d="M278 503h113" stroke="#557584"/>
+    </g>
+    <g fill="#88a5af" font-family="Consolas, monospace" font-size="12">
+      <text x="112" y="399">36</text><text x="112" y="426">42</text>
+      <text x="112" y="453">57</text><text x="112" y="480">63</text>
+      <text x="112" y="507">71</text>
+    </g>
+  </g>
+
+  <g>
+    <path d="M466 430h87" stroke="#63d2c8" stroke-opacity="0.8" stroke-width="2" stroke-dasharray="6 8"/>
+    <circle cx="547" cy="430" r="5" fill="#76e0d4" filter="url(#glow)"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="555" y="308" width="340" height="245" rx="22" fill="#0e1c29" stroke="#55c9c4" stroke-opacity="0.72" stroke-width="2"/>
+    <rect x="575" y="328" width="300" height="205" rx="14" fill="#102433"/>
+    <text x="600" y="363" fill="#dcebe8" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">ISOLATED PYTEST HARNESS</text>
+    <path d="M600 383h251" stroke="#385766" stroke-width="1"/>
+    <g font-family="Consolas, monospace" font-size="14">
+      <text x="601" y="416" fill="#8bd8ce">given</text><text x="656" y="416" fill="#c0d0d1">active chat + 3 queued</text>
+      <text x="601" y="448" fill="#8bd8ce">when</text><text x="656" y="448" fill="#c0d0d1">1 eligible track arrives</text>
+      <text x="601" y="480" fill="#8bd8ce">then</text><text x="656" y="480" fill="#c0d0d1">record count + queue state</text>
+    </g>
+    <rect x="600" y="499" width="251" height="1" fill="#385766"/>
+    <circle cx="613" cy="517" r="4" fill="#72d8c7"/>
+    <text x="627" y="522" fill="#94abb2" font-family="Segoe UI, Arial, sans-serif" font-size="12">DEPENDENCIES REPLACED WITH SAFE STUBS</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="973" y="295" width="365" height="270" rx="18" fill="#111f2b" stroke="#6b8791" stroke-opacity="0.52"/>
+    <text x="1002" y="333" fill="#dce9e7" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">BEHAVIOR LEDGER</text>
+    <text x="1002" y="363" fill="#829aa3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">OBSERVED</text>
+    <text x="1172" y="363" fill="#829aa3" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">DESIRED</text>
+    <path d="M1002 379h307" stroke="#334d5b" stroke-width="1"/>
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="14">
+      <text x="1002" y="412" fill="#c5d3d5">Summary count</text>
+      <text x="1002" y="438" fill="#e7b476" font-size="12">queue position</text>
+      <path d="M1138 420h16" stroke="#78939c" stroke-width="2"/>
+      <text x="1172" y="412" fill="#c5d3d5">Accepted items</text>
+      <text x="1172" y="438" fill="#78d8c9" font-size="12">request count</text>
+      <path d="M1002 458h307" stroke="#263f4c" stroke-width="1"/>
+      <text x="1002" y="490" fill="#c5d3d5">Existing queue</text>
+      <text x="1002" y="516" fill="#78d8c9" font-size="12">order preserved</text>
+      <circle cx="1290" cy="507" r="10" fill="#163f40" stroke="#68d5c6"/>
+      <path d="m1285 507 4 4 7-8" fill="none" stroke="#8be2d5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <g>
+    <circle cx="741" cy="431" r="183" fill="url(#lens)" stroke="#82e6df" stroke-width="5" opacity="0.88"/>
+    <circle cx="741" cy="431" r="164" fill="none" stroke="#b6f2ec" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="m870 562 102 102" stroke="#9de8e0" stroke-width="33" stroke-linecap="round" opacity="0.92"/>
+    <path d="m870 562 102 102" stroke="#316c78" stroke-width="20" stroke-linecap="round"/>
+    <path d="M609 385c29-42 72-68 124-77" fill="none" stroke="#e3fbf7" stroke-opacity="0.36" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#f4c67f" filter="url(#glow)">
+      <circle cx="629" cy="523" r="4"/><circle cx="676" cy="552" r="3"/>
+      <circle cx="843" cy="347" r="3"/><circle cx="860" cy="480" r="4"/>
+    </g>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="92" y="682" width="1256" height="1" fill="#50707d" opacity="0.48"/>
+    <text x="93" y="724" fill="#8ea8b0" font-size="13" font-weight="700" letter-spacing="1.8">PINNED REVISION</text>
+    <text x="93" y="753" fill="#d2e0df" font-family="Consolas, monospace" font-size="15">96ce161</text>
+    <text x="482" y="724" fill="#8ea8b0" font-size="13" font-weight="700" letter-spacing="1.8">TEST THE BOUNDARY</text>
+    <text x="482" y="753" fill="#d2e0df" font-size="15">Record behavior. Challenge the test. Then decide what to change.</text>
+    <circle cx="1326" cy="739" r="5" fill="url(#amber)"/>
+  </g>
+</svg>

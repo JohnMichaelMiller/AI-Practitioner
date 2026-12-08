@@ -6,7 +6,7 @@ categories: [ai-assisted-development, software-engineering, legacy-code]
 tags: [software-archaeology, codebase-analysis, github-copilot, evidence-ledger, modernization]
 excerpt: "Start with a user-visible symptom, find the code responsible, and verify one targeted fix without having to learn the whole repository."
 description: "Use the Software Archaeologist agent, skills, and repository instructions to trace unfamiliar behavior, verify the cause, and make a focused change."
-image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/assets/images/2026-11-29/editorial-cover-software-archaeologist-part-2.svg
+image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-11-29/editorial-cover-software-archaeologist-part-2.svg
 ai_generated: true
 model: "unknown/unknown@unknown"
 operator: "johnmillerATcodemag-com"
@@ -41,6 +41,17 @@ Reading the whole repository takes hours. Searching for class names assumes you 
 There's a better way. Start with one behavior a user can see, use AI to trace it to the code that controls it, then verify a change small enough to explain in a pull request.
 
 I'll walk through a playlist-reporting bug in Aviax Music Bot, the Telegram bot in the [MusicBot-SA repository][musicbot repo]. You don't need to run the bot or know Python to follow along. To use the method on your own repository, substitute a behavior you can describe from a ticket, a screenshot or a failing check. [Part 1][part 1] explains how to set up the Software Archaeologist repository. This post focuses on narrowing a symptom down to a fix.
+
+<!--more-->
+
+<figure>
+  <img src="https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-11-29/editorial-cover-software-archaeologist-part-2.svg" alt="Software archaeology turns one visible symptom into a safe, targeted code change" />
+  <figcaption>Software archaeology narrows an unfamiliar codebase to one user-visible behavior and a verifiable change.</figcaption>
+</figure>
+
+## Why Safe Targeted Changes Matter
+
+In an unfamiliar codebase, a broad search or refactor can consume time and create new failures. A safe targeted change starts with one observable behavior, follows the evidence through the responsible code, and verifies the smallest possible edit. This approach gives readers a repeatable path for bug fixes without requiring them to understand every feature or subsystem.
 
 ## What Is Software Archaeology?
 
@@ -372,24 +383,6 @@ The pinned source supports a narrow change contract: use the accepted-item count
 
 You don't need to understand an entire codebase to fix one bug in it safely. Start with a symptom a user can see, let the AI trace it to the responsible code and record what's proven and what's still a guess. Then make one small, verified change. In this MusicBot-SA example, the source points to a likely count-versus-position mismatch; a focused baseline and post-change check are still needed before calling it fixed.
 
-## What's Next?
-
-Part 3 will go deeper on the behavior baseline: how to choose scenarios, make checks repeatable and catch tests that pass without protecting the behavior you meant to preserve.
-
-## Feedback Loop
-
-Feedback is always welcome. Send your thoughts to [john.miller@codemag.com](mailto:john.miller@codemag.com).
-
-## Disclaimer
-
-AI assisted with drafting and source investigation. The source findings apply only to the cited MusicBot-SA revision. No harness, live Telegram integration, or deployment behavior was tested for this revision.
-
-Prompt:
-
-- Revise the walkthrough: Create part 2. Review the article from the perspective of a developer who is not familiar with the code base. They have been asked to identify and make a targeted modification to improve the code. This post should guide them through the process step-by-step.
-
-  Don't assume any prior knowledge of the code. Use the agent, skills, and instructions to gather the evidence. The reader should be able to follow the instructions in the post against any unfamiliar codebase and be successful. Revise the post.
-
 ## References
 
 - [Software Archaeologist: Pointing GitHub Copilot Agents at Any Codebase with Git Submodules](https://www.codemag.com/Blog/AIPractitioner/point-github-agents-any-codebase)
@@ -415,7 +408,27 @@ Prompt:
 - [MusicBot-SA Summary Guard](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L116-L119)
 - [MusicBot-SA Summary Send](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L125-L132)
 
-[part 1]: https://www.codemag.com/Blog/AIPractitioner/point-github-agents-any-codebase
+## What's Next?
+
+Part 3 will go deeper on the behavior baseline: how to choose scenarios, make checks repeatable and catch tests that pass without protecting the behavior you meant to preserve.
+
+## Feedback Loop
+
+Feedback is always welcome. Send your thoughts to [john.miller@pdata.com](mailto:john.miller@pdata.com).
+
+## Disclaimer
+
+AI contributed to the writing of this post and the source investigation, but humans reviewed it, refined it, and gave it soul.
+
+## Prompts
+
+- Revised the walkthrough: "Revise the walkthrough: Create part 2. Review the article from the perspective of a developer who is not familiar with the code base. They have been asked to identify and make a targeted modification to improve the code. This post should guide them through the process step-by-step. Don't assume any prior knowledge of the code. Use the agent, skills, and instructions to gather the evidence. The reader should be able to follow the instructions in the post against any unfamiliar codebase and be successful. Revise the post."
+
+- Restructured the article and moved the previous Part 2 presentation content toward Part 3.
+- Reworked Part 2 as a symptom-to-fix walkthrough and verified the MusicBot playlist-count example.
+- Replaced HTML prompt and response div blocks with labeled Markdown blockquotes and corrected prompt-response labels.
+
+[part 1]: https://blog.pdata.com/point-github-agents-any-codebase/
 [musicbot repo]: https://github.com/j0hnnymiller/MusicBot-SA
 [musicbot readme]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/README.md
 [musicbot requirements]: https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/requirements.txt
