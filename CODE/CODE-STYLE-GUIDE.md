@@ -1,3 +1,13 @@
+---
+ai_generated: false
+revisions:
+  - chat_id: "eaa9f94d-52c6-4ba6-8347-976c1a447b8e"
+    model: "unknown/unknown@unknown"
+    date: "2026-12-07"
+    change: "Replaced Markdown blockquote prompts and responses with PROMPT and RESPONSE HTML blocks."
+    ai_log: "ai-logs/2026/12/07/eaa9f94d-52c6-4ba6-8347-976c1a447b8e/conversation.md"
+---
+
 # CODE Style Guide
 
 This guide captures the writing and structure patterns so future CODE drafts stay consistent.
@@ -9,7 +19,7 @@ Use this baseline structure for long-form technical posts:
 1. YAML front matter (`layout`, `title`, `date`, `categories`, `image`)
 2. Series-context introduction (links to prior posts)
 3. Problem framing section (`## Why ... Matters`). Make this section SEO friendly to improve discoverability by search engines
-4. Prompt-driven workflow sections (prompt block + explanation)
+4. Prompt-driven workflow sections (PROMPT block + explanation)
 5. Artifact deep dives (one subsection per generated file/instruction)
 6. Spell out acronyms on first use.
 7. Include links to original source websites.
@@ -41,9 +51,44 @@ Use this baseline structure for long-form technical posts:
 For each prompt execution, follow this exact rhythm:
 
 1. One setup paragraph explaining intent.
-2. A fenced code block containing the full prompt text (publish prompts as-is, including verbose or multi-turn iterations).
+2. A PROMPT block containing the full prompt text (publish prompts as-is, including verbose or multi-turn iterations).
 3. A short bullet list of what the prompt produces.
 4. A paragraph connecting output to architecture/workflow impact.
+
+### PROMPT and RESPONSE Blocks
+
+Use these HTML blocks in place of Markdown blockquotes (`>`) for prompts and responses. Use a PROMPT block for text sent to an AI tool. Use a RESPONSE block for AI responses, tool output, and test results.
+
+PROMPT block:
+
+````html
+<!-- PROMPT block -->
+<div markdown="1" style="border-left: 3px solid #888780; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
+  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #666; text-transform: uppercase; margin-bottom: 6px;">Prompt from the Part 2 exercise</div>
+
+  ```text
+An example prompt
+  ```
+</div>
+````
+
+RESPONSE block:
+
+```html
+<!-- RESPONSE block -->
+<div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
+  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Pytest result - first run</div>
+  <div style="font-size: 14px; line-height: 1.6;">Prompt response example</div>
+</div>
+```
+
+Block rules:
+
+- Keep the comment line and every `style` attribute unchanged.
+- Replace the label text with a short description of the block, such as `Prompt`, `Response`, or `Pytest result - first run`.
+- In a PROMPT block, keep `markdown="1"` and put the complete prompt text, verbatim, inside the `text` fence.
+- A RESPONSE block has no `markdown="1"` attribute, so write its content as HTML. Use `<br>` for line breaks, `<br><br>` between paragraphs, and HTML tags for lists, links, emphasis, and inline code. Escape `<`, `>`, and `&` in literal output.
+- Do not leave blank lines inside a RESPONSE block. Leave a blank line before and after each block.
 
 ## 5) Artifact Summary Pattern
 
@@ -101,7 +146,9 @@ End posts with:
 Before finalizing a CODE post, verify:
 
 - [ ] Intro links prior series parts.
-- [ ] Every major prompt appears in a fenced code block.
+- [ ] Every major prompt appears in a PROMPT block.
+- [ ] Every quoted AI response, tool output, or test result appears in a RESPONSE block.
+- [ ] No Markdown blockquotes are used for prompts or responses.
 - [ ] Output impact is explained after each prompt.
 - [ ] Artifact summaries include standards + anti-patterns + integration points.
 - [ ] At least one inventory table or structured list improves scanability.
