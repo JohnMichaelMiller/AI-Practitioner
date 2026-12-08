@@ -6,7 +6,7 @@ categories: [ai-assisted-development, software-engineering, legacy-code]
 tags: [git-submodules, github-copilot, custom-agents, agent-skills, instruction-files, copilot-cli]
 excerpt: "Keep your AI analysis tooling in one repository and swap the codebase it investigates with a single script."
 description: "A walkthrough of the Software Archaeologist repository: how Git submodules work, how GitHub Copilot discovers instructions, skills, and agents in the host repository and in the submodule, and how the replace-target scripts swap the analyzed codebase safely."
-image: /assets/images/2026-10-29/software-archaeologist-header.svg
+image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/assets/images/2026-10-29/editorial-cover-software-archaeologist.svg
 ai_generated: true
 model: "unknown/unknown@unknown"
 operator: "johnmillerATcodemag-com"

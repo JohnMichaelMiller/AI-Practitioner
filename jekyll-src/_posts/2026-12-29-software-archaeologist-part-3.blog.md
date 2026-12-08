@@ -6,7 +6,7 @@ categories: [ai-assisted-development, software-engineering, legacy-code]
 tags: [software-archaeology, characterization-testing, pytest, regression-testing, github-copilot, musicbot]
 excerpt: "Turn an evidence ledger into a repeatable behavior baseline before changing unfamiliar code."
 description: "Part 3 of Software Archaeology with AI uses a pinned MusicBot revision to build and challenge a deterministic pytest harness, separate observed behavior from desired behavior, and document what local tests cannot prove."
-image: /assets/images/2026-12-29/software-archeologist-closeup.png
+image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/assets/images/2026-12-29/software-archaeologist-part-3-test-baseline.svg
 ai_generated: true
 model: "unknown/unknown@unknown"
 operator: "johnmillerATcodemag-com"
@@ -24,11 +24,26 @@ total_duration: "00:30:24"
 ai_log: "ai-logs/2026/12/07/6dc0d189-269c-4ec9-b0a2-ef3d71382034/conversation.md"
 source: "User request; Part 2 post; pinned MusicBot-SA revision 96ce1613a269f69f0fbe7d0508c4368978047c5f"
 revisions:
+  - chat_id: "f8dbffa7-8cb8-4b60-82bf-d750b1d07989"
+    model: "unknown/unknown@unknown"
+    date: "2026-12-07"
+    change: "Added a labeled reconstruction of the S1 playlist-summary defect."
+    ai_log: "ai-logs/2026/12/07/f8dbffa7-8cb8-4b60-82bf-d750b1d07989/conversation.md"
+  - chat_id: "6ac374a6-abac-4ca0-b1c4-99fe624d3045"
+    model: "unknown/unknown@unknown"
+    date: "2026-12-07"
+    change: "Created a Part 3 characterization-testing illustration and linked it as the post image."
+    ai_log: "ai-logs/2026/12/07/6ac374a6-abac-4ca0-b1c4-99fe624d3045/conversation.md"
   - chat_id: "6dc0d189-269c-4ec9-b0a2-ef3d71382034"
     model: "unknown/unknown@unknown"
     date: "2026-12-07"
     change: "Aligned the draft with blog-post writing guidance: dated image path, defined technical terms, clearer sentences, prompt-output summary, and public references."
     ai_log: "ai-logs/2026/12/07/6dc0d189-269c-4ec9-b0a2-ef3d71382034/conversation.md"
+  - chat_id: "eaa9f94d-52c6-4ba6-8347-976c1a447b8e"
+    model: "unknown/unknown@unknown"
+    date: "2026-12-07"
+    change: "Replaced HTML PROMPT and RESPONSE div blocks with labeled Markdown blockquotes."
+    ai_log: "ai-logs/2026/12/07/eaa9f94d-52c6-4ba6-8347-976c1a447b8e/conversation.md"
 ---
 
 In [Part 2](https://blog.pdata.com/software-archaeologist-part-2.blog/), I traced a playlist-summary bug to a mismatch between a queue position and a track count. I ended with a proposed baseline, but clearly marked it as not run. In this part, I run an isolated pytest harness against the same pinned MusicBot-SA revision. I check whether each scenario distinguishes the original code from a candidate fix.
@@ -36,8 +51,8 @@ In [Part 2](https://blog.pdata.com/software-archaeologist-part-2.blog/), I trace
 <!--more-->
 
 <figure>
-  <img src="{{ '/assets/images/2026-12-29/software-archeologist-closeup.png' | relative_url }}" alt="A Software Archaeologist host repository with a target codebase mounted as a submodule">
-  <figcaption>A behavior baseline records what the pinned code does before a change is approved.</figcaption>
+  <img src="https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/assets/images/2026-12-29/software-archaeologist-part-3-test-baseline.svg" alt="An isolated test harness compares observed and desired behavior before changing a legacy codebase">
+  <figcaption>A repeatable baseline records what the pinned code does before a change is approved.</figcaption>
 </figure>
 
 ## Why Capture Behavior Before Changing Legacy Code?
@@ -46,11 +61,16 @@ Source code can explain what a branch appears to do. A repeatable check shows wh
 
 A characterization test records current behavior. It does not declare that behavior correct. Keep the observed outcome beside the desired outcome, and ask the domain owner to decide when they differ. This prevents a test from turning an accidental defect into an undocumented product requirement.
 
-The Part 2 course session asks us to choose an observation boundary, rank scenarios, observe before drafting assertions, inspect failure paths, and challenge the generated test. In this post, I use the playlist-summary example from Part 2 to work through those steps at revision [`96ce161`](https://github.com/j0hnnymiller/MusicBot-SA/commit/96ce1613a269f69f0fbe7d0508c4368978047c5f).
+The Software Archaeology approach asks us to choose an observation boundary, rank scenarios, observe before drafting assertions, inspect failure paths, and challenge the generated test. In this post, I use the playlist-summary example from Part 2 to work through those steps at revision [`96ce161`](https://github.com/j0hnnymiller/MusicBot-SA/commit/96ce1613a269f69f0fbe7d0508c4368978047c5f).
 
 ## Choose an Observation Boundary
 
 The reported defect is visible in the playlist summary sent to the user. The smallest useful local boundary is the playlist branch of [`stream()`](https://github.com/j0hnnymiller/MusicBot-SA/blob/96ce1613a269f69f0fbe7d0508c4368978047c5f/AviaxMusic/utils/stream/stream.py#L36-L132). I record the summary count, each accepted item's reported queue position, the resulting queue, voice-call joins, playing notices, and surfaced errors.
+
+<figure>
+  <img src="https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-12-29/playlist-summary-defect-reconstruction.png" alt="Reconstruction of the S1 harness result: one eligible item is accepted, but the original playlist summary reports three tracks because its queue position is three">
+  <figcaption>Reconstruction from the recorded test results, not a live bot screenshot: S1 accepts one item, but the original summary reports 3 because the item's zero-based queue position is 3.</figcaption>
+</figure>
 
 The boundary includes queue state because a correct count alone does not prove that the existing entries stayed in order. It includes the join and playing notice because an initially inactive chat follows a different branch. It does not attempt to validate Telegram, YouTube, or a live voice call; those are service boundaries that a local fake cannot establish.
 
@@ -81,17 +101,15 @@ S1 is the highest-priority case for the count fix: the initial queue makes a pos
 The Part 2 course session's observe-draft-verify activity asks the assistant to derive assertions from pinned evidence and recorded behavior. The request below is the exercise prompt. I use it to frame the test shown next; the results are from the isolated harness, not from a live bot or a test suite in MusicBot-SA.
 
 <!-- PROMPT block -->
-<div markdown="1" style="border-left: 3px solid #888780; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
-  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #666; text-transform: uppercase; margin-bottom: 6px;">Prompt from the Part 2 exercise</div>
-
-  ```text
-  Use the pinned /play evidence and existing test framework.
-  Observe one stream-handoff scenario without production effects.
-  Draft a characterization test for the recorded outcome.
-  Cite the evidence for every assertion; label unresolved assumptions.
-  Do not change application behavior or invent expected results.
-  ```
-</div>
+> **Prompt from the Part 2 exercise**
+>
+> ```text
+> Use the pinned /play evidence and existing test framework.
+> Observe one stream-handoff scenario without production effects.
+> Draft a characterization test for the recorded outcome.
+> Cite the evidence for every assertion; label unresolved assumptions.
+> Do not change application behavior or invent expected results.
+> ```
 
 This prompt is intended to produce:
 
@@ -134,11 +152,12 @@ python -m pytest -q .\test_characterize_playlist_summary.py
 ```
 
 <!-- RESPONSE block -->
-<div style="border-left: 3px solid #534AB7; padding: 12px 16px; background: #f5f5f5; border-radius: 0 6px 6px 0; margin: 1em 0; font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'Liberation Mono', Menlo, Courier, monospace;">
-  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: #534AB7; text-transform: uppercase; margin-bottom: 6px;">Pytest result - first run</div>
-  <div style="font-size: 14px; line-height: 1.6;">............                                                             [100%]<br>
-  12 passed in 0.41s</div>
-</div>
+> **Pytest result - first run**
+>
+> ```text
+> ............                                                             [100%]
+> 12 passed in 0.41s
+> ```
 
 The candidate probe changes S1 from a summary of 3 to 1 while leaving the appended position at 3 and preserving the queue. The repeated run also passed all 12 tests. This is evidence about the pinned source under the harness; it is not evidence that the bot works with real Telegram, YouTube, or voice-call services.
 
@@ -220,7 +239,7 @@ Part 4 will use the reviewed baseline to make and verify one bounded change. The
 
 ## Feedback Loop
 
-Feedback is always welcome. Send your thoughts to [john.miller@codemag.com](mailto:john.miller@codemag.com).
+Feedback is always welcome. Send your thoughts to [john.miller@pdata.com](mailto:john.miller@pdata.com).
 
 ## Disclaimer
 
@@ -229,6 +248,7 @@ AI contributed to the writing of this post, but humans reviewed it, refined it, 
 ## Prompts:
 
 - "draft the 2026-12-29-software-archaeologist-part-3.blog.md using Post 2's conventions and turn the spike into a pytest file"
+- "Add a screenshot of the defect to the post"
 
 ## References
 
