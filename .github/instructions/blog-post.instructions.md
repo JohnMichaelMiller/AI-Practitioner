@@ -1,25 +1,34 @@
 ---
 ai_generated: false
 applyTo: "jekyll-src/_posts/*.blog.md, CODE/*.blog.md"
+revisions:
+  - chat_id: "eaa9f94d-52c6-4ba6-8347-976c1a447b8e"
+    model: "unknown/unknown@unknown"
+    date: "2026-12-07"
+    change: "Targeted posts at blog.pdata.com, required GitHub-hosted post assets, defined context-checked prompt and response blockquotes with separate CODE formatting, and moved the CODE publication checklist to the convert-pdata-post-to-code skill."
+    ai_log: "ai-logs/2026/12/07/eaa9f94d-52c6-4ba6-8347-976c1a447b8e/conversation.md"
 ---
 
 # Blog Post Writing Instructions
 
 This instruction file defines standards and patterns for authoring blog posts in the AI Practitioner blog and CODE Magazine. These guidelines are derived from recent post examples (AIAGSD4, AIAGSD5, AIAGSD6) and the CODE-STYLE-GUIDE, emphasizing implementation-focused, technically rigorous writing that serves both blog and publication audiences.
 
+Posts in `jekyll-src/_posts/` target publication at `https://blog.pdata.com/`. Create CODE Magazine copies in `CODE/` from those posts with the [convert-pdata-post-to-code skill](../skills/convert-pdata-post-to-code/SKILL.md). CODE copies follow [CODE-STYLE-GUIDE.md](../../CODE/CODE-STYLE-GUIDE.md) for links, contact details, and PROMPT and RESPONSE blocks. The voice, structure, and closing-section rules in this file apply to both.
+
 ## Table of Contents
 
 1. [YAML Front Matter](#yaml-front-matter)
 2. [Post Structure](#post-structure)
-3. [Narrative Voice & Tone](#narrative-voice--tone)
-4. [Section Design Rules](#section-design-rules)
-5. [Prompt Documentation Pattern](#prompt-documentation-pattern)
-6. [Artifact Summary Pattern](#artifact-summary-pattern)
-7. [List and Table Conventions](#list-and-table-conventions)
-8. [Linking Conventions](#linking-conventions)
-9. [Code Examples and Formatting](#code-examples-and-formatting)
-10. [Closing Sections](#closing-sections)
-11. [Quality Checklist](#quality-checklist)
+3. [Publishing Target, Links, and Assets](#publishing-target-links-and-assets)
+4. [Narrative Voice & Tone](#narrative-voice--tone)
+5. [Section Design Rules](#section-design-rules)
+6. [Prompt Documentation Pattern](#prompt-documentation-pattern)
+7. [Artifact Summary Pattern](#artifact-summary-pattern)
+8. [List and Table Conventions](#list-and-table-conventions)
+9. [Linking Conventions](#linking-conventions)
+10. [Code Examples and Formatting](#code-examples-and-formatting)
+11. [Closing Sections](#closing-sections)
+12. [Quality Checklist](#quality-checklist)
 
 ---
 
@@ -35,7 +44,7 @@ date: YYYY-MM-DD
 categories: [category1, category2] # or single string "category"
 excerpt: "[Brief summary for feed/preview, 1 line]"
 description: "[Longer description for meta/search, 1-2 sentences]"
-image: /assets/images/YYYY-MM-DD/[filename]
+image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/YYYY-MM-DD/[filename]
 ---
 ```
 
@@ -53,7 +62,7 @@ image: /assets/images/YYYY-MM-DD/[filename]
   - Distinct from categories; more granular
 - **excerpt:** One-line elevator pitch for social feeds and listing pages
 - **description:** 1-2 sentences for meta description; impacts SEO. Should answer "what will I learn?"
-- **image:** Path to header image in `/assets/images/YYYY-MM-DD/` folder. Always include (builds trust, improves engagement)
+- **image:** Raw GitHub URL of the header image in `jekyll-src/_posts/assets/images/YYYY-MM-DD/`. See [Publishing Target, Links, and Assets](#publishing-target-links-and-assets). Always include (builds trust, improves engagement)
 
 ### Example
 
@@ -66,7 +75,7 @@ categories: [ai-assisted-development, software-engineering, architecture, cqrs]
 tags: [cqrs, instruction-files, guardrails, technology-standards]
 excerpt: "Learn how to create technology-specific instruction files that guide AI agents in generating consistent, compliant code."
 description: "Part 5 of the AIAGSD series defines technology instruction files and patterns that ensure AI-generated code meets language, framework, and architectural standards."
-image: /assets/images/2026-02-24/AIAGSD5_Header_Large.png
+image: https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-02-24/AIAGSD5_Header_Large.png
 ---
 ```
 
@@ -106,6 +115,27 @@ Introductory copy explaining the section.
 
 ### Subsection
 ```
+
+---
+
+## Publishing Target, Links, and Assets
+
+These rules apply to posts in `jekyll-src/_posts/`. Write each post for publication at `https://blog.pdata.com/`. The published post must work outside the Jekyll site, so asset references must not depend on site-relative paths.
+
+- **Post links:** Link to other AI Practitioner posts with `https://blog.pdata.com/<post-slug>/`.
+- **Asset location:** Store images and downloadable files for a post in `jekyll-src/_posts/assets/`, for example `jekyll-src/_posts/assets/images/YYYY-MM-DD/<file>`.
+- **Asset references:** Reference each asset directly on GitHub with its raw URL: `https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/<path>`. Use the raw URL in images, download links, and the front matter `image` field. A `github.com/.../blob/...` URL opens a GitHub page, not the file.
+- **Paths to avoid:** Do not use site-relative (`/assets/...`), relative (`../assets/...`), or Liquid `relative_url` asset paths in new posts.
+- **File names:** Use lowercase kebab-case asset names. If a name contains spaces, encode each space as `%20` in the URL.
+- **Before publishing:** Commit and push each asset to `main`, then confirm its raw URL returns the file. The URL returns 404 until the asset is on `main`.
+
+Example:
+
+```markdown
+![Slice dependency diagram](https://raw.githubusercontent.com/JohnMichaelMiller/AI-Practitioner/main/jekyll-src/_posts/assets/images/2026-12-29/slice-dependencies.png)
+```
+
+To publish a post in CODE Magazine, use the [convert-pdata-post-to-code skill](../skills/convert-pdata-post-to-code/SKILL.md).
 
 ---
 
@@ -173,7 +203,7 @@ Always include body copy between H2 and H3:
 When documenting a prompt execution, use this rhythm:
 
 1. **Setup paragraph** (1-2 sentences): Explain the intent and why you're running this prompt
-2. **Fenced code block** with the complete prompt text (publish as-is, verbatim)
+2. **Complete prompt text** (publish as-is, verbatim). In `jekyll-src/_posts/`, use the Markdown blockquote format in [Prompt and Response Blockquotes](#prompt-and-response-blockquotes). In `CODE/`, use the PROMPT block in [CODE-STYLE-GUIDE.md](../../CODE/CODE-STYLE-GUIDE.md).
 3. **Short bullet list** (3-5 bullets): "What this prompt produces"
    - Focus on concrete outputs and deliverables
    - Use parallel phrasing across bullets
@@ -185,12 +215,13 @@ When documenting a prompt execution, use this rhythm:
 ```markdown
 To build a reusable prompt for agent-governance instructions, I submitted this prompt:
 
-\`\`\`text
-using https://docs.github.com/en/copilot/reference/custom-agents-configuration,
-https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-custom-agents,
-https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents
-create a prompt that will create an instruction file for creating agents.
-\`\`\`
+<!-- PROMPT block -->
+> **Prompt**
+>
+> using https://docs.github.com/en/copilot/reference/custom-agents-configuration,
+> https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-custom-agents,
+> https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/create-custom-agents
+> create a prompt that will create an instruction file for creating agents.
 
 What this prompt produces:
 
@@ -201,6 +232,30 @@ What this prompt produces:
 Architecture/workflow impact: this creates a stable generation pattern for agent standards,
 which improves consistency across slices and reduces prompt drift.
 ```
+
+### Prompt and Response Blockquotes
+
+In `jekyll-src/_posts/`, show prompts and AI responses as Markdown blockquotes. Do not use the HTML PROMPT and RESPONSE `<div>` blocks in these posts. CODE copies use those `<div>` blocks, and the [convert-pdata-post-to-code skill](../skills/convert-pdata-post-to-code/SKILL.md) creates them from the blockquotes.
+
+- Put `<!-- PROMPT block -->` or `<!-- RESPONSE block -->` on the line before each blockquote. Use PROMPT for text sent to an AI tool; use RESPONSE for AI responses, tool output, and test results. Check the surrounding narrative and content, not just the label. The conversion skill checks these markers and flags conflicts before selecting the CODE block type.
+- Start the blockquote with a bold label, such as `> **Prompt**`, `> **Response**`, or `> **Pytest result - first run**`. Follow the label with a `>` line.
+- Quote the prompt verbatim. Show a response as returned, or state in the setup paragraph that it is shortened.
+- Prefix every line in the block with `>`, including blank lines.
+- When line breaks or spacing matter, such as command output or a multi-line prompt, put the content in a `text` fence inside the blockquote.
+- Leave a blank line before the marker comment and after the blockquote.
+- Use plain blockquotes without marker comments only for quotations that are not prompts or responses.
+
+Response example:
+
+````markdown
+<!-- RESPONSE block -->
+> **Pytest result - first run**
+>
+> ```text
+> ............                                                             [100%]
+> 12 passed in 0.41s
+> ```
+````
 
 ### Linking Prompts and Generated Artifacts
 
@@ -313,12 +368,16 @@ new contributors.
 - **Repository artifacts**: Link by exact filename when possible
   - Example: "[custom-agents.instructions.md](https://github.com/...)"
 
+- **Post assets**: Link images and downloadable files with raw GitHub URLs under `jekyll-src/_posts/assets/`
+  - See [Publishing Target, Links, and Assets](#publishing-target-links-and-assets)
+
 - **External resources**: Link to documentation, standards, and source materials
   - Purpose-driven; avoid redundant links within a short span
   - Always use the official capitalization and URL structure (Microsoft Copilot docs, GitHub docs, etc.)
 
 - **Email links**: In Feedback Loop section, use mailto links
-  - Example: `Send your thoughts to **john.miller@codemag.com**`
+  - Example: `Send your thoughts to **john.miller@pdata.com**`
+  - CODE copies use `john.miller@codemag.com`
 
 ---
 
@@ -329,9 +388,8 @@ new contributors.
   - Use filenames in links when possible rather than inline code
 
 - **Code blocks**: Use fenced blocks with language identifier
-  - For prompts: Use `\`\`\`text` or bare fences
   - For code samples: Use language identifiers (`\`\`\`csharp`, `\`\`\`json`, `\`\`\`yaml`)
-  - Always publish **full, verbatim** prompt text (including verbose iterations)
+  - For prompts and AI responses in `jekyll-src/_posts/`: Use [Prompt and Response Blockquotes](#prompt-and-response-blockquotes). For `CODE/`, use the HTML blocks in [CODE-STYLE-GUIDE.md](../../CODE/CODE-STYLE-GUIDE.md).
 
 - **YAML/JSON examples**: Use proper indentation and syntax highlighting
 
@@ -376,7 +434,7 @@ Provide a clear channel for reader feedback:
 ```markdown
 ## Feedback Loop
 
-Feedback is always welcome. Send your thoughts to **john.miller@codemag.com**.
+Feedback is always welcome. Send your thoughts to **john.miller@pdata.com**.
 ```
 
 - Link email as `mailto:` for direct interaction
@@ -433,7 +491,10 @@ Before finalizing any blog post, verify:
 
 - [ ] TL;DR or intro establishes value and context
 - [ ] Problem framing section present ("Why X Matters" or similar)
-- [ ] Every major prompt appears in a fenced code block (verbatim)
+- [ ] Every major prompt appears verbatim in a prompt blockquote (`jekyll-src/_posts/`) or PROMPT block (`CODE/`)
+- [ ] AI responses use response blockquotes (`jekyll-src/_posts/`) or RESPONSE blocks (`CODE/`)
+- [ ] Each PROMPT/RESPONSE marker agrees with the block's role in the surrounding narrative, not just its label
+- [ ] No PROMPT or RESPONSE `<div>` blocks in `jekyll-src/_posts/` posts
 - [ ] Output impact explained after each prompt (architecture/workflow impact)
 - [ ] Artifact summaries follow thesis-first paragraph pattern
 - [ ] At least one inventory table or structured list improves scanability
@@ -443,6 +504,8 @@ Before finalizing any blog post, verify:
 ### Links & References
 
 - [ ] Episode/part links accurate and current
+- [ ] In `jekyll-src/_posts/`, links to other AI Practitioner posts use `https://blog.pdata.com/<post-slug>/`
+- [ ] New post assets are stored in `jekyll-src/_posts/assets/` and referenced by raw GitHub URLs that return the file; CODE copies follow the conversion skill for legacy asset paths
 - [ ] GitHub/artifact links functional (where applicable)
 - [ ] External documentation links to official sources with correct capitalization
 - [ ] Email links use `mailto:` format in Feedback section
@@ -472,13 +535,9 @@ Before finalizing any blog post, verify:
 - [ ] No broken references or dead links
 - [ ] Spell-checked for typos and consistency
 
-### For CODE Magazine Publication (if applicable)
+### For CODE Magazine Publication
 
-- [ ] All `blog.pdata.com/` URLs replaced with `www.codemag.com/blog/AIPractitioner/`
-- [ ] All `AIPractitioner@pdata.com` email addresses replaced with `john.miller@codemag.com`
-- [ ] Original post retained in jekyll-src/\_posts/ directory
-- [ ] Publication-ready version saved in CODE/ folder
-- [ ] No content loss or structural changes between versions
+Use the [convert-pdata-post-to-code skill](../skills/convert-pdata-post-to-code/SKILL.md). It contains the CODE publication checklist.
 
 ---
 
