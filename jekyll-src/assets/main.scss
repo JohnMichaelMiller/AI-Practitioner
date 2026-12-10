@@ -14,17 +14,19 @@
 
 .post-item {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 20px;
 }
 
 .post-image-link {
+  display: flex;
+  align-items: center;
   flex-shrink: 0;
 }
 
 .post-thumbnail {
-  width: auto;
-  height: 2.5em; /* Match approximately 2 lines of h3 text */
+  width: 160px;
+  height: 110px;
   object-fit: cover;
   border-radius: 4px;
   transition: opacity 0.2s ease;
@@ -48,11 +50,5 @@
 @media screen and (max-width: 600px) {
   .post-item {
     flex-direction: column;
-  }
-
-  .post-thumbnail {
-    width: 100%;
-    height: auto;
-    max-height: 200px;
   }
 }
